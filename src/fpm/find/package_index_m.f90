@@ -1,4 +1,6 @@
 module package_index_m
+! Copyright (c) 2026, The Regents of the University of California
+! Terms of use are as specified in src/fpm/find/LICENSE.txt
   !! Abstraction for the fortran-lang package_index.yml as a searchable list.
   !! Adapted from berkeleylab/fpm-find; extends(file_t) removed (julienne type);
   !! constructor now takes string_t lines so file I/O stays in the caller (cmd_find).

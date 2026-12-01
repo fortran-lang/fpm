@@ -1,4 +1,6 @@
 module indexed_package_m
+! Copyright (c) 2026, The Regents of the University of California
+! Terms of use are as specified in src/fpm/find/LICENSE.txt
   !! Abstraction for a single package entry from the fortran-lang package_index.yml file.
   !! Adapted from berkeleylab/fpm-find; julienne dependency replaced with fpm_strings.
 

@@ -1,4 +1,6 @@
 module fpm_cmd_find
+! Copyright (c) 2026, The Regents of the University of California
+! Terms of use are as specified in src/fpm/find/LICENSE.txt
   !! Implement the "fpm find" subcommand: download the fortran-lang package index
   !! and search it for packages matching the user's search term.
 

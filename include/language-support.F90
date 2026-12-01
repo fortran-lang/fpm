@@ -1,3 +1,5 @@
+! Copyright (c) 2026, The Regents of the University of California
+! Terms of use are as specified in src/fpm/find/LICENSE.txt
 ! Portability macros for fpm source files that use the C preprocessor.
 ! #include this file at the top of any .F90 source that needs HAVE_* guards.
 ! Keep all compiler-id checks here; never scatter #ifdef __GFORTRAN__ in src/.

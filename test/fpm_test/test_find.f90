@@ -1,3 +1,5 @@
+! Copyright (c) 2026, The Regents of the University of California
+! Terms of use are as specified in src/fpm/find/LICENSE.txt
 !> Tests for the fpm_find package search types (indexed_package_t, package_index_t).
 !> All test data is in-memory; no network access required.
 !> Adapted from berkeleylab/fpm-find test/test-fpm-find.F90.

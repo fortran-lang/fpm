@@ -1,3 +1,5 @@
+! Copyright (c) 2026, The Regents of the University of California
+! Terms of use are as specified in src/fpm/find/LICENSE.txt
 #include "language-support.F90"
 
 submodule(package_index_m) package_index_s
