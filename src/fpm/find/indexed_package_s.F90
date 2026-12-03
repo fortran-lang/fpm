@@ -1,5 +1,6 @@
 ! Copyright (c) 2026, The Regents of the University of California
 ! Terms of use are as specified in src/fpm/find/LICENSE.txt
+#include "language-properties.F90"
 
 submodule(indexed_package_m) indexed_package_s
   !! Implementation of indexed_package_t procedures.
@@ -152,12 +153,21 @@ contains
   pure function lower_case(string) result(lower_case_string)
     character(len=*), intent(in) :: string
     character(len=len(string)) :: lower_case_string
+#if defined(HAVE_DO_CONCURRENT_TYPE_SPEC_SUPPORT) && defined(HAVE_LOCALITY_SPECIFIER_SUPPORT)
+    do concurrent(integer :: i = 1:len(string)) default(none) shared(string, lower_case_string)
+      associate(c => iachar(string(i:i)))
+        lower_case_string(i:i) = merge(achar(c + (iachar('a') - iachar('A'))), string(i:i), &
+            c >= iachar('A') .and. c <= iachar('Z'))
+      end associate
+    end do
+#else
     integer :: i, c
     do i = 1, len(string)
       c = iachar(string(i:i))
       lower_case_string(i:i) = merge(achar(c + (iachar('a') - iachar('A'))), string(i:i), &
           c >= iachar('A') .and. c <= iachar('Z'))
     end do
+#endif
   end function
 
 end submodule indexed_package_s
