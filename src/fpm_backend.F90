@@ -27,7 +27,7 @@ module fpm_backend
 
 use,intrinsic :: iso_fortran_env, only : stdin=>input_unit, stdout=>output_unit, stderr=>error_unit
 use fpm_error, only : fpm_stop, error_t
-use fpm_environment, only: has_openmp, build_threads
+use fpm_environment, only: has_openmp, is_bootstrap, build_threads
 use fpm_filesystem, only: basename, dirname, join_path, exists, mkdir, run, getline
 use fpm_model, only: fpm_model_t
 use fpm_compiler, only: drop_compile_options
@@ -123,9 +123,14 @@ subroutine build_package(targets,model,verbose,dry_run,jobs)
     ! Number of threads that build targets
     n_jobs = 0
     if (present(jobs)) n_jobs = jobs
-    if (n_jobs > 1 .and. .not.has_openmp() .and. .not.dry_run) then
-        write(stderr,'(a,i0,a)') '<WARNING> --jobs ',n_jobs,' ignored: this fpm was built without OpenMP,'// &
-                                 ' so it builds one target at a time'
+    if (n_jobs > 1 .and. .not.dry_run) then
+        if (is_bootstrap()) then
+            write(stderr,'(a,i0,a)') '<WARNING> --jobs ',n_jobs,' ignored: this is a bootstrap fpm,'// &
+                                     ' so it builds one target at a time'
+        else if (.not.has_openmp()) then
+            write(stderr,'(a,i0,a)') '<WARNING> --jobs ',n_jobs,' ignored: this fpm was built without OpenMP,'// &
+                                     ' so it builds one target at a time'
+        end if
     end if
     n_threads = build_threads(n_jobs)
 

@@ -106,6 +106,13 @@ jobs:
       env:
         BUILD_DIR: build/bootstrap
 
+    - name: Check that the single source version reports a bootstrap
+      run: |
+        version=$(${{ env.EXE }} --version)
+        echo "$version"
+        echo "$version" | grep -q '^Version: .*, alpha (bootstrap)'
+        echo "$version" | grep -q '^Parallel: *no (bootstrap)'
+
     - name: Undo patch
       run: |
         patch -p1 -R < ./ci/single-file.patch
