@@ -306,7 +306,7 @@ contains
 
     !> Whether this fpm is a bootstrap build: the single-file fpm-<version>.F90 compiled
     !! with FPM_BOOTSTRAP defined. It has no C helpers, so it runs commands one at a time
-    logical function is_bootstrap()
+    pure elemental logical function is_bootstrap()
 #ifdef FPM_BOOTSTRAP
         is_bootstrap = .true.
 #else
