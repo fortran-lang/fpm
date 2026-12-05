@@ -2,6 +2,7 @@
 !!
 !! * [get_os_type] -- Determine the OS type
 !! * [get_env] -- return the value of an environment variable
+!! * [is_bootstrap] -- whether this fpm is a bootstrap build
 !! * [build_threads] -- number of threads that build targets in parallel
 module fpm_environment
     use,intrinsic :: iso_fortran_env, only : stdin=>input_unit,   &
@@ -24,6 +25,7 @@ module fpm_environment
     public :: separator
     public :: library_filename
     public :: has_openmp
+    public :: is_bootstrap
     public :: build_threads
     
                         public :: OS_NAME
@@ -302,12 +304,24 @@ contains
         !$ has_openmp = .true.
     end function has_openmp
 
+    !> Whether this fpm is a bootstrap build: the single-file fpm-<version>.F90 compiled
+    !! with FPM_BOOTSTRAP defined. It has no C helpers, so it runs commands one at a time
+    pure elemental logical function is_bootstrap()
+#ifdef FPM_BOOTSTRAP
+        is_bootstrap = .true.
+#else
+        is_bootstrap = .false.
+#endif
+    end function is_bootstrap
+
     !> Number of threads that build targets: `jobs` if positive, else the OpenMP
-    !! default (OMP_NUM_THREADS if set, otherwise all cores). 1 without OpenMP.
+    !! default (OMP_NUM_THREADS if set, otherwise all cores). 1 without OpenMP, and
+    !! in a bootstrap build, which runs commands one at a time even with OpenMP.
     integer function build_threads(jobs)
         !> Requested number of build jobs (--jobs); 0 selects the default
         integer, intent(in) :: jobs
         build_threads = 1
+        if (is_bootstrap()) return
         !$ build_threads = omp_get_max_threads()
         !$ if (jobs > 0) build_threads = jobs
     end function build_threads
