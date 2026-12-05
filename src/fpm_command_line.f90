@@ -51,6 +51,7 @@ public :: fpm_cmd_settings, &
           fpm_update_settings, &
           fpm_clean_settings, &
           fpm_publish_settings, &
+          fpm_find_settings, &
           get_command_line_settings, &
           get_fpm_env
 
@@ -147,6 +148,13 @@ type, extends(fpm_build_settings) :: fpm_publish_settings
     character(len=:), allocatable :: token
 end type
 
+type, extends(fpm_cmd_settings) :: fpm_find_settings
+    character(len=:), allocatable :: search_term
+    logical :: search_name    = .false.
+    logical :: search_url     = .false.
+    logical :: case_sensitive = .false.
+end type
+
 character(len=:),allocatable :: name
 character(len=:),allocatable :: os_type
 character(len=ibug),allocatable :: names(:)
@@ -157,10 +165,10 @@ character(len=:), allocatable :: help_new(:), help_fpm(:), help_run(:), &
                  & help_test(:), help_build(:), help_usage(:), help_runner(:), &
                  & help_text(:), help_install(:), help_help(:), help_update(:), &
                  & help_list(:), help_list_dash(:), help_list_nodash(:), &
-                 & help_clean(:), help_publish(:)
+                 & help_clean(:), help_publish(:), help_find(:)
 character(len=20),parameter :: manual(*)=[ character(len=20) ::&
 &  ' ',     'fpm',    'new',     'build',  'run',    'clean',  &
-&  'test',  'runner', 'install', 'update', 'list',   'help',   'version', 'publish' ]
+&  'test',  'runner', 'install', 'update', 'list',   'help',   'version', 'publish', 'find' ]
 
 character(len=:), allocatable :: val_runner,val_runner_args,val_dump
 
@@ -770,6 +778,19 @@ contains
 
             end select
 
+        case('find')
+            call set_args('--name F --url F --case F --', help_find, version_text)
+            if (size(unnamed) < 2) call fpm_stop(1, 'fpm find requires a search term')
+            allocate(fpm_find_settings :: cmd_settings)
+            select type (s => cmd_settings)
+            type is (fpm_find_settings)
+                s%search_term    = trim(unnamed(2))
+                s%search_name    = lget('name')
+                s%search_url     = lget('url')
+                s%case_sensitive = lget('case')
+                s%verbose        = lget('verbose')
+            end select
+
         case default
 
             if(cmdarg.ne.''.and.which('fpm-'//cmdarg).ne.'')then
@@ -881,6 +902,7 @@ contains
    '  install   Install project                                             ', &
    '  clean     Delete the build                                            ', &
    '  publish   Publish package to the registry                             ', &
+   '  find      Search the fortran-lang package index                       ', &
    '                                                                        ', &
    ' Enter "fpm --list" for a brief list of subcommand options. Enter       ', &
    ' "fpm --help" or "fpm SUBCOMMAND --help" for detailed descriptions.     ', &
@@ -907,6 +929,7 @@ contains
    '       [--registry-cache]                                                      ', &
    ' publish [--token TOKEN] [--show-package-version] [--show-upload-data]          ', &
    '         [--dry-run] [--verbose] [--config-file PATH]                           ', &
+   ' find TERM [--name|-n] [--url|-u] [--case|-c]                                  ', &
    ' ']
     help_usage=[character(len=80) :: &
     '' ]
@@ -1016,6 +1039,7 @@ contains
     '  + clean    Delete directories in the "build/" directory, except      ', &
     '             dependencies. Use --test/--apps/--examples for selective. ', &
     '  + publish  Publish package to the registry.                          ', &
+    '  + find     Search the fortran-lang package index for packages.       ', &
     '                                                                       ', &
     '  Their syntax is                                                      ', &
     '                                                                                ', &
@@ -1039,6 +1063,7 @@ contains
     '          [--registry-cache]                                                    ', &
     '    publish [--token TOKEN] [--show-package-version] [--show-upload-data]       ', &
     '            [--dry-run] [--verbose] [--config-file PATH]                        ', &
+    '    find TERM [--name|-n] [--url|-u] [--case|-c]                                ', &
     '                                                                                ', &
     'SUBCOMMAND OPTIONS                                                              ', &
     ' -C, --directory PATH', &
@@ -1600,6 +1625,41 @@ contains
     ' fpm publish --show-upload-data        # show upload data without publishing', &
     ' fpm publish --token TOKEN --dry-run   # perform dry run without publishing', &
     ' fpm publish --token TOKEN             # upload package to the registry', &
+    '' ]
+    help_find=[character(len=80) :: &
+    'NAME                                                                   ', &
+    ' find(1) - search the fortran-lang package index                       ', &
+    '                                                                       ', &
+    'SYNOPSIS                                                               ', &
+    ' fpm find TERM [--name|-n] [--url|-u] [--case|-c]                     ', &
+    '                                                                       ', &
+    ' fpm find --help|--version                                             ', &
+    '                                                                       ', &
+    'DESCRIPTION                                                            ', &
+    ' Downloads (and refreshes) the fortran-lang package_index.yml from    ', &
+    ' the fortran-lang/fpm-registry repository and searches it for packages', &
+    ' whose entries contain TERM as a substring.                            ', &
+    '                                                                       ', &
+    ' The index is cached in the fpm data directory so subsequent searches  ', &
+    ' are fast; the index is re-downloaded on each invocation.             ', &
+    '                                                                       ', &
+    'OPTIONS                                                                ', &
+    ' TERM         Search string (required).                                ', &
+    ' --name, -n   Restrict search to package names (and URLs if --url     ', &
+    '              is also given).                                          ', &
+    ' --url, -u    Restrict search to package URLs (and names if --name    ', &
+    '              is also given).                                          ', &
+    ' --case, -c   Case-sensitive matching (default: case-insensitive).     ', &
+    ' --help        Print this help and exit.                               ', &
+    ' --version     Print program version information and exit.             ', &
+    '                                                                       ', &
+    'EXAMPLES                                                               ', &
+    '                                                                       ', &
+    ' fpm find json              # search all fields for "json"             ', &
+    ' fpm find --name stdlib     # search package names only                ', &
+    ' fpm find --url berkeleylab # search URLs only                         ', &
+    ' fpm find --case OpenMP     # case-sensitive search                    ', &
+    ' fpm find --name --url hdf  # search names and URLs                   ', &
     '' ]
      end subroutine set_help
 
