@@ -92,7 +92,7 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 2.0% of total for modules and submodules.">360 statements</a>
+                 title=" 2.0% of total for modules and submodules.">366 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
@@ -169,6 +169,7 @@
             <a class="list-group-item" href="../module/fpm_environment.html#proc-get_env">get_env</a>
             <a class="list-group-item" href="../module/fpm_environment.html#proc-get_os_type">get_os_type</a>
             <a class="list-group-item" href="../module/fpm_environment.html#proc-has_openmp">has_openmp</a>
+            <a class="list-group-item" href="../module/fpm_environment.html#proc-is_bootstrap">is_bootstrap</a>
             <a class="list-group-item" href="../module/fpm_environment.html#proc-library_filename">library_filename</a>
             <a class="list-group-item" href="../module/fpm_environment.html#proc-match_os_type">match_os_type</a>
             <a class="list-group-item" href="../module/fpm_environment.html#proc-os_is_unix">os_is_unix</a>
@@ -208,6 +209,7 @@
 <ul>
 <li>[get_os_type] &ndash; Determine the OS type</li>
 <li>[get_env] &ndash; return the value of an environment variable</li>
+<li>[is_bootstrap] &ndash; whether this fpm is a bootstrap build</li>
 <li>[build_threads] &ndash; number of threads that build targets in parallel</li>
 </ul>
 <br>          <div class="card mb-4">
@@ -216,10 +218,10 @@
         <ul class="list-group list-group-flush">
             <li class="list-group-item">
               <ul class="list-inline">
-                  <li class="list-inline-item"><a href='http://fortranwiki.org/fortran/show/iso_fortran_env'>iso_fortran_env</a></li>
-                  <li class="list-inline-item"><a href='http://fortranwiki.org/fortran/show/iso_c_binding'>iso_c_binding</a></li>
-                  <li class="list-inline-item"><a href='fpm_strings.html'>fpm_strings</a></li>
                   <li class="list-inline-item"><a href='fpm_error.html'>fpm_error</a></li>
+                  <li class="list-inline-item"><a href='http://fortranwiki.org/fortran/show/iso_c_binding'>iso_c_binding</a></li>
+                  <li class="list-inline-item"><a href='http://fortranwiki.org/fortran/show/iso_fortran_env'>iso_fortran_env</a></li>
+                  <li class="list-inline-item"><a href='fpm_strings.html'>fpm_strings</a></li>
               </ul>
             </li>
         </ul>
@@ -427,7 +429,7 @@ parameter
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-os~4"></span>
+              <span class="anchor" id="variable-os~2"></span>
               integer,
             </td>
 <td>intent(in)</td>
@@ -458,7 +460,8 @@ parameter
     <div class="card-body">
           
   <p>Number of threads that build targets: <code>jobs</code> if positive, else the OpenMP
-default (OMP_NUM_THREADS if set, otherwise all cores). 1 without OpenMP.</p>
+default (OMP_NUM_THREADS if set, otherwise all cores). 1 without OpenMP, and
+in a bootstrap build, which runs commands one at a time even with OpenMP.</p>
 
   <h4>Arguments</h4>
       <table class="table table-striped varlist">
@@ -473,7 +476,7 @@ default (OMP_NUM_THREADS if set, otherwise all cores). 1 without OpenMP.</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-jobs~2"></span>
+              <span class="anchor" id="variable-jobs"></span>
               integer,
             </td>
 <td>intent(in)</td>
@@ -519,7 +522,7 @@ Returns an error if the variable did not exist in the first place</p><a href="..
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-name~45"></span>
+              <span class="anchor" id="variable-name~25"></span>
               character(len=*),
             </td>
 <td>intent(in)</td>
@@ -662,6 +665,25 @@ Returns an error if the variable did not exist in the first place</p><a href="..
   </div>
 
               <div class="card">
+    <div class="card-header codesum"><span class="anchor" id="proc-is_bootstrap"></span> <h3>public pure elemental function <a href='../proc/is_bootstrap.html'>is_bootstrap</a>()  
+</h3></div>
+    <div class="card-body">
+          
+  <p>Whether this fpm is a bootstrap build: the single-file fpm-<version>.F90 compiled
+with FPM_BOOTSTRAP defined. It has no C helpers, so it runs commands one at a time</p>
+
+  <h4>Arguments</h4>
+    <em>None</em>
+    <h4>
+    Return Value
+    <small>logical</small>
+    </h4>
+    
+
+    </div>
+  </div>
+
+              <div class="card">
     <div class="card-header codesum"><span class="anchor" id="proc-library_filename"></span> <h3>public pure function <a href='../proc/library_filename.html'>library_filename</a>(package_name, shared, import, target_os) result(name)  
 </h3></div>
     <div class="card-body">
@@ -696,7 +718,7 @@ Returns an error if the variable did not exist in the first place</p><a href="..
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-shared~4"></span>
+              <span class="anchor" id="variable-shared~2"></span>
               logical,
             </td>
 <td>intent(in)</td>
@@ -726,7 +748,7 @@ Returns an error if the variable did not exist in the first place</p><a href="..
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-target_os~2"></span>
+              <span class="anchor" id="variable-target_os"></span>
               integer,
             </td>
 <td>intent(in)</td>
@@ -771,7 +793,7 @@ Returns an error if the variable did not exist in the first place</p><a href="..
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-os_name~3"></span>
+              <span class="anchor" id="variable-os_name"></span>
               character(len=*),
             </td>
 <td>intent(in)</td>
@@ -818,7 +840,7 @@ and return .TRUE. if they match and .FALSE. otherwise</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-os~5"></span>
+              <span class="anchor" id="variable-os~3"></span>
               integer,
             </td>
 <td>intent(in),</td>
@@ -881,7 +903,7 @@ and return .TRUE. if they match and .FALSE. otherwise</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-name~44"></span>
+              <span class="anchor" id="variable-name~24"></span>
               character(len=*),
             </td>
 <td>intent(in)</td>
@@ -896,7 +918,7 @@ and return .TRUE. if they match and .FALSE. otherwise</p>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-value~7"></span>
+              <span class="anchor" id="variable-value~3"></span>
               character(len=*),
             </td>
 <td>intent(in)</td>
@@ -961,7 +983,7 @@ and return .TRUE. if they match and .FALSE. otherwise</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-os_name~4"></span>
+              <span class="anchor" id="variable-os_name~2"></span>
               character(len=*),
             </td>
 <td>intent(in)</td>
@@ -976,7 +998,7 @@ and return .TRUE. if they match and .FALSE. otherwise</p>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-is_valid~3"></span>
+              <span class="anchor" id="variable-is_valid~2"></span>
               logical,
             </td>
 <td>intent(out)</td>
@@ -1019,7 +1041,7 @@ and return .TRUE. if they match and .FALSE. otherwise</p>
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-01 07:47 +0000             </p>
+ on 2026-12-05 07:18 +0000             </p>
           </div>
         </div>
         <br>
