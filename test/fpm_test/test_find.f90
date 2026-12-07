@@ -8,6 +8,7 @@ module test_find
     use fpm_strings,       only : string_t
     use fpm_find_indexed_package, only : indexed_package_t
     use fpm_find_package_index,   only : package_index_t
+    use fpm_cmd_find,             only : minutes_since_epoch
     implicit none
     private
     public :: collect_find
@@ -26,7 +27,8 @@ contains
             new_unittest("find-url-case-sensitive", test_find_url_case_sensitive), &
             new_unittest("find-name-only",          test_find_name_only), &
             new_unittest("find-nothing",            test_find_nothing), &
-            new_unittest("find-two-matches",        test_find_two_matches) &
+            new_unittest("find-two-matches",        test_find_two_matches), &
+            new_unittest("find-cache-clock",        test_find_cache_clock) &
         ]
     end subroutine
 
@@ -121,6 +123,27 @@ contains
         end if
         if (results(2)%as_text() /= expected_assert%as_text()) &
             call test_failed(error, "'assert' two-match: second result wrong")
+    end subroutine
+
+    ! ---------------------------------------------------------------------------
+    ! Test: the clock that decides whether the cached index is out of date
+    ! ---------------------------------------------------------------------------
+    subroutine test_find_cache_clock(error)
+        type(error_t), allocatable, intent(out) :: error
+        ! date_and_time values: year, month, day, UTC offset (min), hour, minute, second, ms
+        if (minutes_since_epoch([1970, 1, 1, 0, 0, 0, 0, 0]) /= 0) then
+            call test_failed(error, "1970-01-01 00:00 UTC is not minute 0"); return
+        end if
+        if (minutes_since_epoch([2000, 3, 1, 0, 0, 0, 0, 0]) /= 11017*24*60) then
+            call test_failed(error, "2000-03-01 00:00 UTC is not day 11017"); return
+        end if
+        if (minutes_since_epoch([2024, 3, 1, 0, 0, 0, 0, 0]) &
+            - minutes_since_epoch([2024, 2, 29, 0, 23, 59, 0, 0]) /= 1) then
+            call test_failed(error, "leap day 2024-02-29 23:59 is not one minute before March"); return
+        end if
+        if (minutes_since_epoch([2026, 12, 7, 60, 10, 30, 0, 0]) &
+            /= minutes_since_epoch([2026, 12, 7, 0, 9, 30, 0, 0])) &
+            call test_failed(error, "10:30 at UTC+1 is not 09:30 UTC")
     end subroutine
 
     ! ---------------------------------------------------------------------------

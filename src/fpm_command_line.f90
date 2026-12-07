@@ -1634,12 +1634,14 @@ contains
     ' fpm find --help|--version                                             ', &
     '                                                                       ', &
     'DESCRIPTION                                                            ', &
-    ' Downloads (and refreshes) the fortran-lang package index, the list    ', &
-    ' shown at https://fortran-lang.org/packages, and searches it for       ', &
-    ' packages whose entries contain TERM as a substring.                   ', &
+    ' Searches the fortran-lang package index, the list shown at            ', &
+    ' https://fortran-lang.org/packages, for packages whose entries contain  ', &
+    ' TERM as a substring.                                                  ', &
     '                                                                       ', &
-    ' The index is cached in the fpm data directory so subsequent searches  ', &
-    ' are fast; the index is re-downloaded on each invocation.             ', &
+    ' The index is cached in the fpm data directory and downloaded again    ', &
+    ' only when the cached copy is more than 24 hours old. If that download ', &
+    ' fails, the cached copy is searched and a warning says it may be out   ', &
+    ' of date.                                                              ', &
     '                                                                       ', &
     'OPTIONS                                                                ', &
     ' TERM         Search string (required).                                ', &
