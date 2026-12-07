@@ -551,6 +551,8 @@ contains
                    help_text=[character(len=widest) :: help_text, help_clean]
                 case('publish')
                    help_text=[character(len=widest) :: help_text, help_publish]
+                case('find')
+                   help_text=[character(len=widest) :: help_text, help_find]
                 case default
                    help_text=[character(len=widest) :: help_text, &
                    & '<ERROR> unknown help topic "'//trim(unnamed(i))//'"']
@@ -775,7 +777,7 @@ contains
             end select
 
         case('find')
-            call set_args('--name F --url F --case F --', help_find, version_text)
+            call set_args(common_args // ' --name:n F --url:u F --case:c F', help_find, version_text)
             if (size(unnamed) < 2) call fpm_stop(1, 'fpm find requires a search term')
             allocate(fpm_find_settings :: cmd_settings)
             select type (s => cmd_settings)
@@ -1632,9 +1634,9 @@ contains
     ' fpm find --help|--version                                             ', &
     '                                                                       ', &
     'DESCRIPTION                                                            ', &
-    ' Downloads (and refreshes) the fortran-lang package_index.yml from    ', &
-    ' the fortran-lang/fpm-registry repository and searches it for packages', &
-    ' whose entries contain TERM as a substring.                            ', &
+    ' Downloads (and refreshes) the fortran-lang package index, the list    ', &
+    ' shown at https://fortran-lang.org/packages, and searches it for       ', &
+    ' packages whose entries contain TERM as a substring.                   ', &
     '                                                                       ', &
     ' The index is cached in the fpm data directory so subsequent searches  ', &
     ' are fast; the index is re-downloaded on each invocation.             ', &

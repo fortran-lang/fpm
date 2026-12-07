@@ -1,13 +1,11 @@
 ! Copyright (c) 2026, The Regents of the University of California
 ! Terms of use are as specified in src/fpm/find/LICENSE.txt
-#include "language-properties.F90"
 
-submodule(indexed_package_m) indexed_package_s
+submodule(fpm_find_indexed_package) indexed_package_s
   !! Implementation of indexed_package_t procedures.
-  !! Adapted from berkeleylab/fpm-find; julienne replaced with fpm_strings;
-  !! call_julienne_assert replaced with error stop.
+  !! Adapted from berkeleylab/fpm-find; julienne replaced with fpm_strings.
 
-  use fpm_strings, only : string_t
+  use fpm_strings, only : string_t, lower
   implicit none
 
 contains
@@ -17,8 +15,6 @@ contains
     indexed_package%description_ = description
     indexed_package%categories_  = categories
     indexed_package%tags_        = tags
-    if (.not.(present(github) .or. present(gitlab) .or. present(url))) &
-        error stop "indexed_package_t: at least one of github, gitlab, or url must be present"
     if (present(github)) then
       indexed_package%github_ = github
     else
@@ -103,7 +99,7 @@ contains
     if (case_sensitive) then
       match = index(search_subject, search_string) /= 0
     else
-      match = index(lower_case(search_subject), lower_case(search_string)) /= 0
+      match = index(lower(search_subject), lower(search_string)) /= 0
     end if
   end procedure
 
@@ -127,7 +123,7 @@ contains
         characters = lines(l)%s
         if (is_blank_or_comment(characters)) cycle
         associate(colon => index(characters, ":"))
-          if (colon == 0) error stop "indexed_package_t: missing ':' in package_index.yml line"
+          if (colon == 0) cycle ! not a "key: value" line
           if (index(characters(1:colon-1), key) /= 0) then
             key_value = adjustl(characters(colon+1:))
             return
@@ -148,26 +144,6 @@ contains
     else
       blank_or_comment = trimmed(1:1) == "#"
     end if
-  end function
-
-  pure function lower_case(string) result(lower_case_string)
-    character(len=*), intent(in) :: string
-    character(len=len(string)) :: lower_case_string
-#if defined(HAVE_DO_CONCURRENT_TYPE_SPEC_SUPPORT) && defined(HAVE_LOCALITY_SPECIFIER_SUPPORT)
-    do concurrent(integer :: i = 1:len(string)) default(none) shared(string, lower_case_string)
-      associate(c => iachar(string(i:i)))
-        lower_case_string(i:i) = merge(achar(c + (iachar('a') - iachar('A'))), string(i:i), &
-            c >= iachar('A') .and. c <= iachar('Z'))
-      end associate
-    end do
-#else
-    integer :: i, c
-    do i = 1, len(string)
-      c = iachar(string(i:i))
-      lower_case_string(i:i) = merge(achar(c + (iachar('a') - iachar('A'))), string(i:i), &
-          c >= iachar('A') .and. c <= iachar('Z'))
-    end do
-#endif
   end function
 
 end submodule indexed_package_s

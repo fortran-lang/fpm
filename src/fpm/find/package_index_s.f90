@@ -1,8 +1,7 @@
 ! Copyright (c) 2026, The Regents of the University of California
 ! Terms of use are as specified in src/fpm/find/LICENSE.txt
-#include "language-properties.F90"
 
-submodule(package_index_m) package_index_s
+submodule(fpm_find_package_index) package_index_s
   !! Implementation of package_index_t procedures.
   !! Adapted from berkeleylab/fpm-find; extract_packages uses the same hand-rolled
   !! block-YAML splitter from the original (splitting on "- name:" delimiters).
@@ -35,20 +34,12 @@ contains
     type(string_t), intent(in) :: lines(:)
     type(indexed_package_t), allocatable :: indexed_packages(:)
     integer, allocatable :: d(:)
+    integer :: p
     d = [name_key_line_numbers(lines), size(lines)+1]
     allocate(indexed_packages(size(d)-1))
-#if defined(HAVE_DO_CONCURRENT_TYPE_SPEC_SUPPORT) && defined(HAVE_LOCALITY_SPECIFIER_SUPPORT)
-    do concurrent(integer :: p = 1:size(indexed_packages)) default(none) shared(indexed_packages, lines, d)
+    do p = 1, size(indexed_packages)
       indexed_packages(p) = indexed_package_t(lines(d(p):d(p+1)-1))
     end do
-#else
-    block
-      integer :: p
-      do p = 1, size(indexed_packages)
-        indexed_packages(p) = indexed_package_t(lines(d(p):d(p+1)-1))
-      end do
-    end block
-#endif
   end function
 
   pure function name_key_line_numbers(lines) result(line_numbers)

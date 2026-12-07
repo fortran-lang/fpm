@@ -6,8 +6,8 @@
 module test_find
     use testsuite,         only : new_unittest, unittest_t, error_t, test_failed
     use fpm_strings,       only : string_t
-    use indexed_package_m, only : indexed_package_t
-    use package_index_m,   only : package_index_t
+    use fpm_find_indexed_package, only : indexed_package_t
+    use fpm_find_package_index,   only : package_index_t
     implicit none
     private
     public :: collect_find

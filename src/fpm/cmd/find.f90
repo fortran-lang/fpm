@@ -4,22 +4,23 @@ module fpm_cmd_find
   !! Implement the "fpm find" subcommand: download the fortran-lang package index
   !! and search it for packages matching the user's search term.
 
-  use fpm_command_line, only : fpm_find_settings
-  use package_index_m,  only : package_index_t
-  use indexed_package_m,only : indexed_package_t
-  use fpm_error,        only : error_t, fpm_stop
-  use fpm_downloader,   only : downloader_t
-  use fpm_filesystem,   only : get_local_prefix, join_path, mkdir, read_lines
-  use fpm_environment,  only : os_is_unix
-  use fpm_strings,      only : string_t
+  use fpm_command_line,         only : fpm_find_settings
+  use fpm_find_package_index,   only : package_index_t
+  use fpm_find_indexed_package, only : indexed_package_t
+  use fpm_error,                only : error_t, fpm_stop
+  use fpm_downloader,           only : downloader_t
+  use fpm_filesystem,           only : get_local_prefix, join_path, mkdir, read_lines
+  use fpm_environment,          only : os_is_unix
+  use fpm_strings,              only : string_t
   use, intrinsic :: iso_fortran_env, only : output_unit
   implicit none
   private
   public :: cmd_find
 
-  ! URL of the fortran-lang package index YAML file.
+  ! URL of the fortran-lang package index YAML file: the list behind
+  ! https://fortran-lang.org/packages, kept in the fortran-lang/webpage repository.
   character(*), parameter :: package_index_url = &
-      'https://raw.githubusercontent.com/fortran-lang/fpm-registry/main/package_index.yml'
+      'https://raw.githubusercontent.com/fortran-lang/webpage/main/data/package_index.yml'
 
 contains
 

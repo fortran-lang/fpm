@@ -1,4 +1,4 @@
-module indexed_package_m
+module fpm_find_indexed_package
 ! Copyright (c) 2026, The Regents of the University of California
 ! Terms of use are as specified in src/fpm/find/LICENSE.txt
   !! Abstraction for a single package entry from the fortran-lang package_index.yml file.
@@ -66,4 +66,4 @@ module indexed_package_m
     end function
   end interface
 
-end module indexed_package_m
+end module fpm_find_indexed_package

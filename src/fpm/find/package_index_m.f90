@@ -1,4 +1,4 @@
-module package_index_m
+module fpm_find_package_index
 ! Copyright (c) 2026, The Regents of the University of California
 ! Terms of use are as specified in src/fpm/find/LICENSE.txt
   !! Abstraction for the fortran-lang package_index.yml as a searchable list.
@@ -6,7 +6,7 @@ module package_index_m
   !! constructor now takes string_t lines so file I/O stays in the caller (cmd_find).
 
   use fpm_strings,       only : string_t
-  use indexed_package_m, only : indexed_package_t
+  use fpm_find_indexed_package, only : indexed_package_t
   implicit none
   private
   public :: package_index_t
@@ -42,4 +42,4 @@ module package_index_m
     end function
   end interface
 
-end module package_index_m
+end module fpm_find_package_index
