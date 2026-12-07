@@ -173,6 +173,14 @@ jobs:
       with:
         version: ${{ matrix.toolchain.version }}
 
+    - name: Setup Python for fypp tests
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+
+    - name: Install fypp
+      run: python -m pip install fypp
+
     # Phase 1: Bootstrap fpm with existing version
     - name: Install fpm
       uses: fortran-lang/setup-fpm@v12
