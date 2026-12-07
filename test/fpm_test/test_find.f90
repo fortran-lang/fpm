@@ -164,7 +164,8 @@ contains
         lines = [ &
             string_t("- name: julienne"), &
             string_t("  github: berkeleylab/julienne"), &
-            string_t("  description: A correctness-checking framework supporting expressive idioms for writing assertions and tests"), &
+            string_t("  description: A correctness-checking framework supporting expressive idioms " // &
+                     "for writing assertions and tests"), &
             string_t("  categories: testing"), &
             string_t("  tags: unit-testing assertions pure-procedure-diagnostic-output"), &
             string_t("  version: 3.4.1") &
