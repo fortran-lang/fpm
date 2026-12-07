@@ -11,6 +11,10 @@ description = "Fortran Package Manager"
 [preprocess.cpp]
 macros=["FPM_RELEASE_VERSION={version}"]
 
+# Package recipes (e.g. Homebrew's fpm formula) read these pins: keep each
+# dependency as a `name.git` line followed by a `name.rev` or `name.tag` line,
+# and don't switch a dependency between `rev` and `tag`. Adding or removing a
+# dependency also needs a change in those recipes.
 [dependencies]
 toml-f.git = "https://github.com/toml-f/toml-f"
 toml-f.rev = "d7b892b1d074b7cfc5d75c3e0eb36ebc1f7958c1"
