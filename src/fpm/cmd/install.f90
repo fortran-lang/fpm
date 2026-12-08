@@ -6,7 +6,7 @@ module fpm_cmd_install
   use fpm_command_line, only : fpm_install_settings
   use fpm_error, only : error_t, fatal_error, fpm_stop
   use fpm_filesystem, only : join_path, list_files
-  use fpm_installer, only : installer_t, new_installer
+  use fpm_installer, only : installer_t, new_installer, check_data_entry
   use fpm_manifest, only : package_config_t, get_package_data
   use fpm_model, only : fpm_model_t, FPM_SCOPE_APP, FPM_SCOPE_TEST
   use fpm_targets, only: targets_from_sources, build_target_t, &
@@ -29,7 +29,7 @@ contains
     type(fpm_model_t) :: model
     type(build_target_ptr), allocatable :: targets(:), libraries(:)
     type(installer_t) :: installer
-    type(string_t), allocatable :: list(:)
+    type(string_t), allocatable :: list(:), data(:)
     logical :: installable, has_install, with_library, with_tests
     logical :: has_library, has_executables
     character(len=:), allocatable :: module_dir
@@ -54,10 +54,18 @@ contains
         with_tests   = has_install .and. package%install%test
         ! Set module directory (or leave unallocated because `optional`)
         if (allocated(package%install%module_dir)) module_dir = package%install%module_dir
+        if (allocated(package%install%data)) data = package%install%data
     else
         with_library = .false.
         with_tests   = .false.
     endif
+    if (.not.allocated(data)) allocate(data(0))
+
+    ! Data entries are only checked here, so that `fpm build` does not depend on them
+    do i = 1, size(data)
+        call check_data_entry(data(i)%s, error)
+        call handle_error(error, lock)
+    end do
     
     ! ifx bug: does not resolve allocatable -> optional
     if (has_library) then 
@@ -67,13 +75,14 @@ contains
     endif
     call handle_error(error, lock)
 
-    call install_info(output_unit, settings%list, targets, ntargets)
+    call install_info(output_unit, settings%list, targets, data, ntargets)
     if (settings%list) then
       call lock%release()
       return
     end if
 
-    installable = (has_library .and. with_library) .or. has_executables .or. ntargets>0
+    installable = (has_library .and. with_library) .or. has_executables .or. ntargets>0 &
+        .or. size(data)>0
     
     if (.not.installable) then
       call fatal_error(error, "Project does not contain any installable targets")
@@ -87,7 +96,7 @@ contains
 
     call new_installer(installer, prefix=settings%prefix, &
       bindir=settings%bindir, libdir=settings%libdir, testdir=settings%testdir, &
-      includedir=settings%includedir, moduledir=module_dir, &
+      includedir=settings%includedir, moduledir=module_dir, datadir=settings%datadir, &
       verbosity=merge(2, 1, settings%verbose))
 
     if (has_library .and. with_library) then
@@ -116,14 +125,21 @@ contains
         
     end if
 
+    do i = 1, size(data)
+        call installer%install_data(package%name, data(i)%s, error)
+        call handle_error(error, lock)
+    end do
+
     call lock%release()
 
   end subroutine cmd_install
 
-  subroutine install_info(unit, verbose, targets, ntargets)
+  subroutine install_info(unit, verbose, targets, data, ntargets)
     integer, intent(in) :: unit
     logical, intent(in) :: verbose
     type(build_target_ptr), intent(in) :: targets(:)
+    !> Data files and directories from the install table
+    type(string_t), intent(in) :: data(:)
     integer, intent(out) :: ntargets
 
     integer :: ii
@@ -153,6 +169,12 @@ contains
         do ii = 1, ntargets
           write(unit, '("-", *(1x, g0))') install_target(ii)%s
         end do
+        if (size(data) > 0) then
+          write(unit, '("#", *(1x, g0))') "data files and directories:", size(data)
+          do ii = 1, size(data)
+            write(unit, '("-", *(1x, g0))') data(ii)%s
+          end do
+        end if
     endif
 
   end subroutine install_info
