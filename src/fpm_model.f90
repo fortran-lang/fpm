@@ -40,7 +40,7 @@ use fpm_compiler, only: compiler_t, archiver_t, debug
 use fpm_dependency, only: dependency_tree_t
 use fpm_versioning, only: version_t, new_version
 use fpm_strings, only: string_t, str, len_trim, upper, operator(==)
-use tomlf, only: toml_table, toml_stat
+use tomlf, only: toml_table, toml_stat, toml_get_value => get_value
 use fpm_toml, only: serializable_t, set_value, set_list, get_value, &
                     & get_list, add_table, toml_key, add_array, set_string
 use fpm_error, only: error_t, fatal_error
@@ -217,6 +217,11 @@ type, extends(serializable_t) :: fpm_model_t
 
     !> Whether tests should be added to the build list
     logical :: include_tests = .true.
+
+    !> Whether executables are linked against the library's object files rather than
+    !> its static archive (`--link-objects`). An archive hides its members from some
+    !> linkers' link-time optimization, so this is how LTO flags take effect
+    logical :: link_objects = .false.
 
     !> Whether module names should be prefixed with the package name
     logical :: enforce_module_names = .false.
@@ -871,6 +876,7 @@ logical function model_is_same(this,that)
            end if
            if (.not.(this%deps==other%deps)) return
            if (.not.(this%include_tests.eqv.other%include_tests)) return
+           if (.not.(this%link_objects.eqv.other%link_objects)) return
            if (.not.(this%enforce_module_names.eqv.other%enforce_module_names)) return
            if (.not.(this%module_prefix==other%module_prefix)) return
            if (.not.(this%target_os==other%target_os)) return
@@ -934,6 +940,8 @@ subroutine model_dump_to_toml(self, table, error)
     if (allocated(error)) return
 
     call set_value(table, "include-tests", self%include_tests, error, 'fpm_model_t')
+    if (allocated(error)) return
+    call set_value(table, "link-objects", self%link_objects, error, 'fpm_model_t')
     if (allocated(error)) return
     call set_value(table, "module-naming", self%enforce_module_names, error, 'fpm_model_t')
     if (allocated(error)) return
@@ -1084,6 +1092,8 @@ subroutine model_load_from_toml(self, table, error)
     if (allocated(error)) return
     call get_value(table, "include-tests", self%include_tests, error, 'fpm_model_t')
     if (allocated(error)) return
+    ! Optional: models dumped by older fpm versions do not have it
+    call toml_get_value(table, "link-objects", self%link_objects, .false.)
     call get_value(table, "module-naming", self%enforce_module_names, error, 'fpm_model_t')
     if (allocated(error)) return
     call get_value(table, "module-prefix", self%module_prefix%s)
