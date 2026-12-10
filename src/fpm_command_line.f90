@@ -78,6 +78,7 @@ type, extends(fpm_cmd_settings)  :: fpm_build_settings
     logical                      :: show_model=.false.
     logical                      :: build_tests=.false.
     logical                      :: prune=.true.
+    logical                      :: link_objects=.false.
     character(len=:),allocatable :: dump
     character(len=:),allocatable :: compiler
     character(len=:),allocatable :: c_compiler
@@ -178,6 +179,11 @@ character(len=80), parameter :: help_text_build_common(*) = [character(len=80) :
     '                   fpm.toml). Cannot be used with --profile.                   ',&
     '                   Example: `fpm build --features mpi,openmp,hdf5 `             ',&
     ' --no-prune        Disable tree-shaking/pruning of unused module dependencies   ',&
+    ' --link-objects    Link executables, tests and examples with the object files  ',&
+    '                   of the library and its dependencies instead of the static   ',&
+    '                   archive. Use it with link-time optimization, which some     ',&
+    '                   linkers do not apply to archive members:                    ',&
+    '                   `fpm build --link-objects --flag -flto --link-flag -flto`   ',&
     ' --build-dir DIR   Specify the build directory. Default is "build" unless set   ',&
     '                   by the environment variable FPM_BUILD_DIR.                   ',&
     ' --jobs, -j N      Build up to N targets at once. 0 (the default unless set by  ',&
@@ -331,6 +337,7 @@ contains
           ' --profile " "' // &
           ' --features " "' // &
           ' --no-prune F' // &
+          ' --link-objects F' // &
           ' --compiler "'//get_fpm_env(fc_env, fc_default)//'"' // &
           ' --c-compiler "'//get_fpm_env(cc_env, cc_default)//'"' // &
           ' --cxx-compiler "'//get_fpm_env(cxx_env, cxx_default)//'"' // &
@@ -1728,6 +1735,7 @@ contains
         
         ! Assign into this (polymorphic) object; allocatable chars auto-allocate        
         self%prune         = .not. lget('no-prune')
+        self%link_objects  = lget('link-objects')
         self%compiler      = comp
         self%c_compiler    = ccomp
         self%cxx_compiler  = cxcomp
