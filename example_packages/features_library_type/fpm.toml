@@ -2,8 +2,7 @@ name = "features_library_type"
 version = "0.1.0"
 description = "Choose a shared or a static library with a profile, as gtk-fortran does"
 
-# As in gtk-fortran, there is no [library] table: fpm finds the library in src/.
-# The [build], [install] and [fortran] tables are gtk-fortran's own.
+# There is no [library] table: fpm finds the library in src/.
 [build]
 auto-executables = false
 auto-tests = false
