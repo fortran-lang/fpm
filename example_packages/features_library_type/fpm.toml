@@ -20,7 +20,7 @@ source-form = "free"
 
 [features]
 shared.library.type = "shared"
-shared.gfortran.flags = "-fPIC"
+shared.linux.flags = "-fPIC"
 static.library.type = "static"
 
 [profiles]
