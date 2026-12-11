@@ -10,7 +10,7 @@
 !>```
 module fpm_manifest_library
     use fpm_error, only : error_t, syntax_error, fatal_error
-    use fpm_strings, only: string_t, string_cat, operator(==)
+    use fpm_strings, only: string_t, string_cat, operator(==), add_strings
     use tomlf, only : toml_table, toml_key, toml_stat
     use fpm_toml, only : get_value, get_list, serializable_t, set_value, &
                           set_list, set_string, get_value, has_list
@@ -172,7 +172,7 @@ contains
         else
             ! Single type - convert to array for consistency
             call get_value(table, "type", single_type)
-            if (allocated(single_type)) self%lib_type = [string_t(single_type)]
+            if (allocated(single_type)) call add_strings(self%lib_type, string_t(single_type))
         end if
 
         if (use_defaults .and. .not.allocated(self%lib_type)) then
