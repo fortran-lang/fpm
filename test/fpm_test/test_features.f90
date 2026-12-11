@@ -5,11 +5,11 @@ module test_features
     use fpm_manifest_feature, only: feature_config_t
     use fpm_manifest_feature_collection, only: feature_collection_t, default_debug_feature
     use fpm_manifest_platform, only: platform_config_t
-    use fpm_environment, only: OS_ALL, OS_LINUX, OS_MACOS, OS_WINDOWS
+    use fpm_environment, only: OS_ALL, OS_LINUX, OS_MACOS, OS_WINDOWS, os_is_unix
     use fpm_compiler, only: id_all, id_gcc, id_intel_classic_nix, id_intel_classic_windows, id_intel_llvm_nix, &
         id_intel_classic_mac, id_intel_llvm_windows, match_compiler_type, id_flang_classic
     use fpm_strings, only: string_t
-    use fpm_filesystem, only: get_temp_filename
+    use fpm_filesystem, only: get_temp_filename, join_path, mkdir, os_delete_dir
     implicit none
     private
 
@@ -56,7 +56,11 @@ contains
             & new_unittest("default-profile-with-release", test_default_profile_with_release), &
             & new_unittest("default-profile-implicit-debug", test_default_profile_implicit_debug), &
             & new_unittest("default-profile-skipped-custom", test_default_profile_skipped_custom), &
-            & new_unittest("default-debug-intel-windows-flags", test_default_debug_intel_windows_flags) &
+            & new_unittest("default-debug-intel-windows-flags", test_default_debug_intel_windows_flags), &
+            & new_unittest("feature-library-type-implicit", test_feature_library_type_implicit), &
+            & new_unittest("feature-library-keys-override", test_feature_library_keys_override), &
+            & new_unittest("feature-library-two-features", test_feature_library_two_features, &
+            &              should_fail=.true.) &
             & ]
 
     end subroutine collect_features
@@ -1892,5 +1896,177 @@ contains
         end if
 
     end subroutine test_default_debug_intel_windows_flags
+
+
+    !> Test that features set the library type of a package without a [library] table,
+    !> whose library fpm creates on its own from the src/ folder
+    subroutine test_feature_library_type_implicit(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        type(package_config_t) :: package_config, package
+        type(platform_config_t) :: target_platform
+        character(:), allocatable :: root, manifest
+        integer :: unit
+
+        root = get_temp_filename()
+        call mkdir(join_path(root, "src"), echo=.false.)
+        manifest = join_path(root, "fpm.toml")
+
+        open(newunit=unit, file=manifest, status='unknown')
+        write(unit, '(a)') 'name = "test_library_type"'
+        write(unit, '(a)') 'version = "0.1.0"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[features]'
+        write(unit, '(a)') 'shared.library.type = "shared"'
+        write(unit, '(a)') 'static.library.type = "static"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[profiles]'
+        write(unit, '(a)') 'shared-library = ["shared"]'
+        write(unit, '(a)') 'static-library = ["static"]'
+        close(unit)
+
+        ! The src/ folder is only read here
+        call get_package_data(package_config, manifest, error, apply_defaults=.true.)
+        call os_delete_dir(os_is_unix(), root, echo=.false.)
+        if (allocated(error)) return
+
+        if (.not. allocated(package_config%library)) then
+            call test_failed(error, "Expected fpm to create a library from the src/ folder")
+            return
+        end if
+
+        target_platform = platform_config_t(id_gcc, OS_LINUX)
+
+        package = package_config%export_config(target_platform, profile="shared-library", &
+                                               verbose=.false., error=error)
+        if (allocated(error)) return
+        if (.not. package%library%shared() .or. package%library%static()) then
+            call test_failed(error, "Expected only a shared library with the shared-library profile")
+            return
+        end if
+        if (package%library%source_dir /= "src") then
+            call test_failed(error, "Expected the library to keep source-dir 'src', got '"// &
+                                    package%library%source_dir//"'")
+            return
+        end if
+
+        package = package_config%export_config(target_platform, profile="static-library", &
+                                               verbose=.false., error=error)
+        if (allocated(error)) return
+        if (.not. package%library%static() .or. package%library%shared()) then
+            call test_failed(error, "Expected only a static library with the static-library profile")
+            return
+        end if
+
+        package = package_config%export_config(target_platform, verbose=.false., error=error)
+        if (allocated(error)) return
+        if (.not. package%library%monolithic()) then
+            call test_failed(error, "Expected a monolithic library without a profile")
+            return
+        end if
+
+    end subroutine test_feature_library_type_implicit
+
+
+    !> Test that a feature overrides only the library keys it sets
+    subroutine test_feature_library_keys_override(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        type(package_config_t) :: package_config, package
+        type(platform_config_t) :: target_platform
+        character(:), allocatable :: temp_file
+        integer :: unit
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(newunit=unit, file=temp_file, status='unknown')
+        write(unit, '(a)') 'name = "test_library_keys"'
+        write(unit, '(a)') 'version = "0.1.0"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[library]'
+        write(unit, '(a)') 'source-dir = "lib"'
+        write(unit, '(a)') 'include-dir = ["inc"]'
+        write(unit, '(a)') 'type = "static"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[features]'
+        write(unit, '(a)') 'shared.library.type = "shared"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[profiles]'
+        write(unit, '(a)') 'shared-library = ["shared"]'
+        close(unit)
+
+        call get_package_data(package_config, temp_file, error, apply_defaults=.true.)
+        if (allocated(error)) return
+
+        target_platform = platform_config_t(id_gcc, OS_LINUX)
+
+        package = package_config%export_config(target_platform, profile="shared-library", &
+                                               verbose=.false., error=error)
+        if (allocated(error)) return
+        if (.not. package%library%shared() .or. package%library%static()) then
+            call test_failed(error, "Expected the feature to make the library shared only")
+            return
+        end if
+        if (package%library%source_dir /= "lib") then
+            call test_failed(error, "Expected source-dir 'lib' from [library], got '"// &
+                                    package%library%source_dir//"'")
+            return
+        end if
+        if (size(package%library%include_dir) /= 1) then
+            call test_failed(error, "Expected one include-dir from [library]")
+            return
+        end if
+        if (package%library%include_dir(1)%s /= "inc") then
+            call test_failed(error, "Expected include-dir 'inc' from [library], got '"// &
+                                    package%library%include_dir(1)%s//"'")
+            return
+        end if
+
+        package = package_config%export_config(target_platform, verbose=.false., error=error)
+        if (allocated(error)) return
+        if (.not. package%library%static() .or. package%library%shared()) then
+            call test_failed(error, "Expected the static type from [library] without a profile")
+            return
+        end if
+
+    end subroutine test_feature_library_keys_override
+
+
+    !> Test that two active features cannot both set the library
+    subroutine test_feature_library_two_features(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        type(package_config_t) :: package_config, package
+        type(platform_config_t) :: target_platform
+        character(:), allocatable :: temp_file
+        integer :: unit
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(newunit=unit, file=temp_file, status='unknown')
+        write(unit, '(a)') 'name = "test_library_conflict"'
+        write(unit, '(a)') 'version = "0.1.0"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[library]'
+        write(unit, '(a)') 'source-dir = "src"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[features]'
+        write(unit, '(a)') 'shared.library.type = "shared"'
+        write(unit, '(a)') 'static.library.type = "static"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[profiles]'
+        write(unit, '(a)') 'both = ["shared", "static"]'
+        close(unit)
+
+        call get_package_data(package_config, temp_file, error, apply_defaults=.true.)
+        if (allocated(error)) return
+
+        target_platform = platform_config_t(id_gcc, OS_LINUX)
+
+        ! Should fail: both active features set the library
+        package = package_config%export_config(target_platform, profile="both", &
+                                               verbose=.false., error=error)
+
+    end subroutine test_feature_library_two_features
 
 end module test_features
