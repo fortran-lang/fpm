@@ -266,6 +266,37 @@ pushd preprocess_per_dependency
 "$fpm" run
 popd
 
+pushd preprocess_fypp
+FPM_FYPP="${PYTHON:-python} -m fypp" "$fpm" run --target fypp_app
+"$fpm" test
+
+include_backup=$(mktemp)
+cp "include files/fypp_include.inc" "$include_backup"
+restore_fypp_include() {
+   cp "$include_backup" "include files/fypp_include.inc"
+   rm -f "$include_backup"
+}
+trap restore_fypp_include EXIT
+printf '%s\n' '    integer, parameter :: included_value = 20' > "include files/fypp_include.inc"
+"$fpm" build
+grep -q "included_value = 20" build/preprocess/preprocess_fypp/src/fypp_module.F90
+restore_fypp_include
+trap - EXIT
+
+printf '%s\n' 'module duplicate_fypp_source' 'end module duplicate_fypp_source' > src/fypp_module.F90
+if "$fpm" build > twin.log 2>&1; then
+   echo "A same-name .F90 and .fypp pair should fail with a diagnostic"
+   exit 1
+fi
+grep -q "same-name Fortran source" twin.log
+rm -f src/fypp_module.F90 twin.log
+"$fpm" test
+popd
+
+pushd preprocess_fypp_stdlib
+"$fpm" run
+popd
+
 pushd preprocess_hello
 "$fpm" build
 popd

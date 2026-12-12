@@ -1,0 +1,13 @@
+name = "preprocess_fypp_stdlib"
+
+[dependencies.stdlib]
+git = "https://github.com/fortran-lang/stdlib"
+branch = "master"
+
+[dependencies.stdlib.preprocess.cpp]
+macros = ["STDLIB_ANSI=1", "STDLIB_BITSETS=1", "STDLIB_HASHMAPS=1", "STDLIB_IO=1",
+	"STDLIB_LINALG_ITERATIVE=1", "STDLIB_LOGGER=1", "STDLIB_QUADRATURE=1",
+	"STDLIB_SPECIALMATRICES=1", "STDLIB_STRINGLIST=1", "STDLIB_SYSTEM=1", "STDLIB_STATS=1"]
+
+[dependencies.stdlib.preprocess.fypp]
+macros = ["MAXRANK=7", "PROJECT_VERSION_MAJOR=0", "PROJECT_VERSION_MINOR=8", "PROJECT_VERSION_PATCH=1"]
