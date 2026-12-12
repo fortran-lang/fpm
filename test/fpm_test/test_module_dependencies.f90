@@ -71,7 +71,8 @@ contains
             & new_unittest("custom-prefixed-module-names", &
                             check_custom_prefixed_modules, should_fail=.false.), &
             & new_unittest("nag-preprocess-upper-case-suffix", &
-                            test_nag_preprocess_upper_case_suffix, should_fail=.false.) &
+                            test_nag_preprocess_upper_case_suffix, should_fail=.false.), &
+            & new_unittest("link-flags-after-objects", test_link_flags_after_objects) &
             ]
 
     end subroutine collect_module_dependencies
@@ -740,6 +741,71 @@ contains
         call targets_from_sources(targets,model,.false.,error=error)
 
     end subroutine test_invalid_subdirectory_module_use
+
+    !> Link flags and per-executable libraries follow the objects and archive
+    subroutine test_link_flags_after_objects(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(fpm_model_t) :: model
+        type(build_target_ptr), allocatable :: targets(:)
+        integer :: i, pos_obj, pos_archive, pos_ldir, pos_lfoo, pos_lbar
+        character(:), allocatable :: flags
+
+        allocate(model%external_modules(0))
+        allocate(model%packages(1))
+        allocate(model%packages(1)%sources(2))
+
+        model%package_name = "linkorder"
+        model%build_prefix = ""
+        model%packages(1)%name = "linkorder"
+        model%link_flags = "-L/opt/foo/lib -lfoo"
+
+        model%packages(1)%sources(1) = new_test_source(FPM_UNIT_MODULE, file_name="src/linkorder.f90", &
+                                    scope=FPM_SCOPE_LIB, &
+                                    provides=[string_t("linkorder")])
+
+        model%packages(1)%sources(2) = new_test_source(FPM_UNIT_PROGRAM, file_name="app/main.f90", &
+                                    scope=FPM_SCOPE_APP, &
+                                    uses=[string_t("linkorder")])
+        model%packages(1)%sources(2)%link_libraries = [string_t("bar")]
+
+        call targets_from_sources(targets, model, .false., error=error)
+        if (allocated(error)) return
+
+        flags = ""
+        do i = 1, size(targets)
+            if (targets(i)%ptr%target_type == FPM_TARGET_EXECUTABLE) then
+                flags = targets(i)%ptr%link_flags
+                exit
+            end if
+        end do
+
+        if (len(flags) == 0) then
+            call test_failed(error, "No executable link flags were produced")
+            return
+        end if
+
+        pos_obj = index(flags, ".o")
+        pos_archive = index(flags, ".a")
+        pos_ldir = index(flags, "-L/opt/foo/lib")
+        pos_lfoo = index(flags, "-lfoo")
+        pos_lbar = index(flags, "-lbar")
+
+        if (pos_obj == 0 .or. pos_archive == 0 .or. pos_ldir == 0 .or. &
+            pos_lfoo == 0 .or. pos_lbar == 0) then
+            call test_failed(error, "Link line is missing an object, archive, or library: "//flags)
+            return
+        end if
+
+        if (pos_obj > pos_archive .or. pos_archive > pos_ldir .or. &
+            pos_ldir > pos_lfoo .or. pos_lfoo > pos_lbar) then
+            call test_failed(error, "Libraries precede the objects or archive: "//flags)
+            return
+        end if
+
+    end subroutine test_link_flags_after_objects
 
     !> Helper to create a new srcfile_t
     function new_test_source(type,file_name, scope, uses, provides) result(src)
