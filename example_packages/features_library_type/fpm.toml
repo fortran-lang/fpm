@@ -1,0 +1,28 @@
+name = "features_library_type"
+version = "0.1.0"
+description = "Choose a shared or a static library with a profile, as gtk-fortran does"
+
+# There is no [library] table: fpm finds the library in src/.
+[build]
+auto-executables = false
+auto-tests = false
+auto-examples = false
+module-naming = false
+
+[install]
+library = false
+test = false
+
+[fortran]
+implicit-typing = false
+implicit-external = false
+source-form = "free"
+
+[features]
+shared.library.type = "shared"
+shared.linux.flags = "-fPIC"
+static.library.type = "static"
+
+[profiles]
+shared-library = ["shared"]
+static-library = ["static"]
