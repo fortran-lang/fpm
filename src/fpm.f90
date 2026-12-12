@@ -92,6 +92,13 @@ subroutine build_model(model, settings, package_config, error)
                                            settings%verbose,error)
     if (allocated(error)) return
 
+    ! The caller picks the library targets from package_config%library: hand it the
+    ! library with the active features applied
+    if (allocated(package%library)) then
+        if (allocated(package_config%library)) deallocate(package_config%library)
+        allocate(package_config%library, source=package%library)
+    end if
+
     ! Print enabled features/profile in verbose mode
     if (settings%verbose) then
         if (allocated(settings%features)) then  

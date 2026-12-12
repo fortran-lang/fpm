@@ -582,6 +582,7 @@ contains
         integer :: i, idx
         type(string_t), pointer :: want_features(:)
         logical :: apply_default
+        class(library_config_t), allocatable :: own_library
 
         ! Validate that both profile and features are not specified simultaneously
         if (present(profile) .and. present(features)) then
@@ -591,6 +592,10 @@ contains
 
         ! Copy the entire package configuration
         cfg = self
+
+        ! Set the package's own library aside (fpm also creates one when it finds src/ or
+        ! include/): one of the active features may set library keys, which override it
+        if (allocated(cfg%library)) call move_alloc(cfg%library, own_library)
 
         ! Determine which features to apply and whether to include the "default" profile.
         ! Default profile features are applied when:
@@ -650,7 +655,13 @@ contains
 
             end do
         end if apply_features
-        
+
+        ! Library keys set by an active feature override the package's own
+        if (allocated(own_library)) then
+            if (allocated(cfg%library)) call own_library%override_with(cfg%library)
+            call move_alloc(own_library, cfg%library)
+        end if
+
         ! Ensure allocatable fields are always allocated with default values if not already set
         if (.not. allocated(cfg%build)) then
             allocate(cfg%build)

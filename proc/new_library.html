@@ -92,7 +92,7 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.5% of total for procedures.">42 statements</a>
+                 title=" 0.6% of total for procedures.">49 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
@@ -159,7 +159,7 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2>public  subroutine new_library(self, table, error)  
+    <h2>public  subroutine new_library(self, table, error, defaults)  
 </h2>
     
 
@@ -179,7 +179,7 @@
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-self~121"></span>
+              <span class="anchor" id="variable-self~221"></span>
               type(<a href='../type/library_config_t.html'>library_config_t</a>),
             </td>
 <td>intent(out)</td>
@@ -194,7 +194,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-table~50"></span>
+              <span class="anchor" id="variable-table~115"></span>
               type(toml_table),
             </td>
 <td>intent(inout)</td>
@@ -209,7 +209,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-error~100"></span>
+              <span class="anchor" id="variable-error~255"></span>
               type(<a href='../type/error_t.html'>error_t</a>),
             </td>
 <td>intent(out),</td>
@@ -220,6 +220,22 @@
             <td><strong>error</strong></td>
             <td>
                 <p>Error handling</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-defaults"></span>
+              logical,
+            </td>
+<td>intent(in),</td>
+              <td>optional</td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>defaults</strong></td>
+            <td>
+                <p>Fill in defaults for the keys the table leaves out (default: true).
+A feature&rsquo;s library table has none, so that it overrides only the keys it sets.</p>
             </td>
         </tr>
     </tbody>
@@ -239,7 +255,7 @@
     
     <section>
     <h2><span class="anchor" id="src"></span>Source Code</h2>
-    <div class="hl codehilite"><pre><span></span><span class="w">    </span><span class="k">subroutine </span><span class="n">new_library</span><span class="p">(</span><span class="n">self</span><span class="p">,</span><span class="w"> </span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">error</span><span class="p">)</span>
+    <div class="hl codehilite"><pre><span></span><span class="w">    </span><span class="k">subroutine </span><span class="n">new_library</span><span class="p">(</span><span class="n">self</span><span class="p">,</span><span class="w"> </span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">error</span><span class="p">,</span><span class="w"> </span><span class="n">defaults</span><span class="p">)</span>
 
 <span class="w">        </span><span class="c">!&gt; Instance of the library configuration</span>
 <span class="w">        </span><span class="k">type</span><span class="p">(</span><span class="n">library_config_t</span><span class="p">),</span><span class="w"> </span><span class="k">intent</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">self</span>
@@ -249,9 +265,17 @@
 
 <span class="w">        </span><span class="c">!&gt; Error handling</span>
 <span class="w">        </span><span class="k">type</span><span class="p">(</span><span class="n">error_t</span><span class="p">),</span><span class="w"> </span><span class="k">allocatable</span><span class="p">,</span><span class="w"> </span><span class="k">intent</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">error</span>
-<span class="w">        </span>
+
+<span class="w">        </span><span class="c">!&gt; Fill in defaults for the keys the table leaves out (default: true).</span>
+<span class="w">        </span><span class="c">!&gt; A feature's library table has none, so that it overrides only the keys it sets.</span>
+<span class="w">        </span><span class="kt">logical</span><span class="p">,</span><span class="w"> </span><span class="k">intent</span><span class="p">(</span><span class="n">in</span><span class="p">),</span><span class="w"> </span><span class="k">optional</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">defaults</span>
+
 <span class="w">        </span><span class="kt">integer</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="nb">stat</span><span class="p">,</span><span class="w"> </span><span class="n">i</span>
 <span class="w">        </span><span class="kt">character</span><span class="p">(</span><span class="nb">len</span><span class="o">=</span><span class="p">:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">single_type</span>
+<span class="w">        </span><span class="kt">logical</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">use_defaults</span>
+
+<span class="w">        </span><span class="n">use_defaults</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">true</span><span class="p">.</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">present</span><span class="p">(</span><span class="n">defaults</span><span class="p">))</span><span class="w"> </span><span class="n">use_defaults</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">defaults</span>
 
 <span class="w">        </span><span class="k">call </span><span class="n">check</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="n">error</span><span class="p">)</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">allocated</span><span class="p">(</span><span class="n">error</span><span class="p">))</span><span class="w"> </span><span class="k">return</span>
@@ -263,7 +287,8 @@
 
 <span class="w">        </span><span class="c">! library.type can now be either a single value or a list</span>
 
-<span class="w">        </span><span class="k">call </span><span class="n">get_value</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s2">"source-dir"</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">%</span><span class="n">source_dir</span><span class="p">,</span><span class="w"> </span><span class="s2">"src"</span><span class="p">)</span>
+<span class="w">        </span><span class="k">call </span><span class="n">get_value</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s2">"source-dir"</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">%</span><span class="n">source_dir</span><span class="p">)</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">use_defaults</span><span class="w"> </span><span class="p">.</span><span class="nb">and</span><span class="p">.</span><span class="w"> </span><span class="p">.</span><span class="nb">not</span><span class="p">.</span><span class="nb">allocated</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">source_dir</span><span class="p">))</span><span class="w"> </span><span class="n">self</span><span class="p">%</span><span class="n">source_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"src"</span>
 <span class="w">        </span><span class="k">call </span><span class="n">get_value</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s2">"build-script"</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">%</span><span class="n">build_script</span><span class="p">)</span>
 
 <span class="w">        </span><span class="k">call </span><span class="n">get_list</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s2">"include-dir"</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">%</span><span class="n">include_dir</span><span class="p">,</span><span class="w"> </span><span class="n">error</span><span class="p">)</span>
@@ -276,25 +301,27 @@
 <span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">allocated</span><span class="p">(</span><span class="n">error</span><span class="p">))</span><span class="w"> </span><span class="k">return</span>
 <span class="k">        else</span>
 <span class="w">            </span><span class="c">! Single type - convert to array for consistency</span>
-<span class="w">            </span><span class="k">call </span><span class="n">get_value</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s2">"type"</span><span class="p">,</span><span class="w"> </span><span class="n">single_type</span><span class="p">,</span><span class="w"> </span><span class="s2">"monolithic"</span><span class="p">)</span>
-<span class="w">            </span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">string_t</span><span class="p">(</span><span class="n">single_type</span><span class="p">)]</span>
+<span class="w">            </span><span class="k">call </span><span class="n">get_value</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s2">"type"</span><span class="p">,</span><span class="w"> </span><span class="n">single_type</span><span class="p">)</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">allocated</span><span class="p">(</span><span class="n">single_type</span><span class="p">))</span><span class="w"> </span><span class="k">call </span><span class="n">add_strings</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">,</span><span class="w"> </span><span class="n">string_t</span><span class="p">(</span><span class="n">single_type</span><span class="p">))</span>
 <span class="w">        </span><span class="k">end if</span>
-<span class="k">        </span>
-<span class="k">        if</span><span class="w"> </span><span class="p">(.</span><span class="nb">not</span><span class="p">.</span><span class="nb">allocated</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">))</span><span class="w"> </span><span class="k">then </span>
+
+<span class="k">        if</span><span class="w"> </span><span class="p">(</span><span class="n">use_defaults</span><span class="w"> </span><span class="p">.</span><span class="nb">and</span><span class="p">.</span><span class="w"> </span><span class="p">.</span><span class="nb">not</span><span class="p">.</span><span class="nb">allocated</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
 <span class="k">            </span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">string_t</span><span class="p">(</span><span class="s2">"monolithic"</span><span class="p">)]</span>
-<span class="w">        </span><span class="k">end if</span><span class="w">        </span>
-<span class="w">        </span>
+<span class="w">        </span><span class="k">end if</span>
+
 <span class="w">        </span><span class="c">! Validate all types in the array</span>
-<span class="w">        </span><span class="k">do </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">)</span>
-<span class="w">            </span><span class="k">select case</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="p">)</span>
-<span class="w">            </span><span class="k">case</span><span class="p">(</span><span class="s2">"shared"</span><span class="p">,</span><span class="s2">"static"</span><span class="p">,</span><span class="s2">"monolithic"</span><span class="p">)</span>
-<span class="w">                </span><span class="c">! OK</span>
-<span class="w">            </span><span class="k">case </span><span class="n">default</span>
-<span class="w">                </span><span class="k">call </span><span class="n">fatal_error</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="s2">"Value of library.type cannot be '"</span><span class="o">//</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="w"> </span><span class="p">&amp;</span>
-<span class="w">                                     </span><span class="o">//</span><span class="s2">"', choose shared/static/monolithic (default)"</span><span class="p">)</span>
-<span class="w">                </span><span class="k">return</span>
-<span class="k">            end select</span>
-<span class="k">        end do</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">allocated</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
+<span class="k">            do </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">)</span>
+<span class="w">                </span><span class="k">select case</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="p">)</span>
+<span class="w">                </span><span class="k">case</span><span class="p">(</span><span class="s2">"shared"</span><span class="p">,</span><span class="s2">"static"</span><span class="p">,</span><span class="s2">"monolithic"</span><span class="p">)</span>
+<span class="w">                    </span><span class="c">! OK</span>
+<span class="w">                </span><span class="k">case </span><span class="n">default</span>
+<span class="w">                    </span><span class="k">call </span><span class="n">fatal_error</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="s2">"Value of library.type cannot be '"</span><span class="o">//</span><span class="n">self</span><span class="p">%</span><span class="n">lib_type</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">                                         </span><span class="o">//</span><span class="s2">"', choose shared/static/monolithic (default)"</span><span class="p">)</span>
+<span class="w">                    </span><span class="k">return</span>
+<span class="k">                end select</span>
+<span class="k">            end do</span>
+<span class="k">        end if</span>
 <span class="w">        </span>
 <span class="w">        </span><span class="c">! Check that monolithic is not specified together with static or shared</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">monolithic</span><span class="p">(</span><span class="n">self</span><span class="p">)</span><span class="w"> </span><span class="p">.</span><span class="nb">and</span><span class="p">.</span><span class="w"> </span><span class="p">(</span><span class="n">static</span><span class="p">(</span><span class="n">self</span><span class="p">)</span><span class="w"> </span><span class="p">.</span><span class="nb">or</span><span class="p">.</span><span class="w"> </span><span class="n">shared</span><span class="p">(</span><span class="n">self</span><span class="p">)))</span><span class="w"> </span><span class="k">then</span>
@@ -303,10 +330,10 @@
 <span class="k">        end if</span>
 <span class="w">        </span>
 <span class="w">        </span><span class="c">! Set default value of include-dir if not found in manifest</span>
-<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(.</span><span class="nb">not</span><span class="p">.</span><span class="nb">allocated</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">include_dir</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">use_defaults</span><span class="w"> </span><span class="p">.</span><span class="nb">and</span><span class="p">.</span><span class="w"> </span><span class="p">.</span><span class="nb">not</span><span class="p">.</span><span class="nb">allocated</span><span class="p">(</span><span class="n">self</span><span class="p">%</span><span class="n">include_dir</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
 <span class="k">            </span><span class="n">self</span><span class="p">%</span><span class="n">include_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">string_t</span><span class="p">(</span><span class="s2">"include"</span><span class="p">)]</span>
 <span class="w">        </span><span class="k">end if</span>
-<span class="k">        </span>
+
 
 <span class="k">    end subroutine </span><span class="n">new_library</span>
 </pre></div>
@@ -332,7 +359,7 @@
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-07 11:47 +0000             </p>
+ on 2026-12-12 08:15 +0000             </p>
           </div>
         </div>
         <br>
