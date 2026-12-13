@@ -71,7 +71,8 @@ contains
             & new_unittest("custom-prefixed-module-names", &
                             check_custom_prefixed_modules, should_fail=.false.), &
             & new_unittest("nag-preprocess-upper-case-suffix", &
-                            test_nag_preprocess_upper_case_suffix, should_fail=.false.) &
+                            test_nag_preprocess_upper_case_suffix, should_fail=.false.), &
+            & new_unittest("link-library-objects", test_link_objects, should_fail=.false.) &
             ]
 
     end subroutine collect_module_dependencies
@@ -1208,6 +1209,71 @@ contains
     end function count_flag
 
     end subroutine test_nag_preprocess_upper_case_suffix
+
+    !> Check that `--link-objects` links an executable with the library's objects instead of
+    !> its archive, and makes the executable depend on those objects
+    subroutine test_link_objects(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(fpm_model_t) :: model
+        type(build_target_ptr), allocatable :: targets(:)
+
+        allocate(model%external_modules(0))
+        allocate(model%packages(1))
+        allocate(model%packages(1)%sources(3))
+
+        model%package_name = "test_link_objects"
+        model%build_prefix = ""
+        model%packages(1)%name = "package1"
+        model%link_objects = .true.
+
+        model%packages(1)%sources(1) = new_test_source(FPM_UNIT_MODULE,file_name="src/my_mod_1.f90", &
+                                    scope = FPM_SCOPE_LIB, &
+                                    provides=[string_t('my_mod_1')])
+
+        model%packages(1)%sources(2) = new_test_source(FPM_UNIT_MODULE,file_name="src/my_mod_2.f90", &
+                                    scope = FPM_SCOPE_LIB, &
+                                    provides=[string_t('my_mod_2')], &
+                                    uses=[string_t('my_mod_1')])
+
+        model%packages(1)%sources(3) = new_test_source(FPM_UNIT_PROGRAM,file_name="app/my_program.f90", &
+                                    scope=FPM_SCOPE_APP, &
+                                    uses=[string_t('my_mod_2')])
+
+        call targets_from_sources(targets,model,.false.,error=error)
+        if (allocated(error)) return
+
+        if (size(targets) /= 5) then
+            call test_failed(error,'Incorrect number of targets - expecting five')
+            return
+        end if
+
+        ! The archive is still built, for `fpm install`
+        call check_target(targets(1)%ptr,type=FPM_TARGET_ARCHIVE,n_depends=2, &
+                          deps=[targets(2),targets(3)],links=[targets(2),targets(3)],error=error)
+        if (allocated(error)) return
+
+        call check_target(targets(5)%ptr,type=FPM_TARGET_EXECUTABLE,n_depends=4, &
+                          deps=[targets(1),targets(2),targets(3),targets(4)], &
+                          links=[targets(4)],error=error)
+        if (allocated(error)) return
+
+        associate(exe => targets(5)%ptr)
+            if (index(exe%link_flags, targets(1)%ptr%output_file) > 0) then
+                call test_failed(error,'Executable linked with the archive: "'//exe%link_flags//'"')
+                return
+            end if
+            if (index(exe%link_flags, targets(2)%ptr%output_file) == 0 .or. &
+                index(exe%link_flags, targets(3)%ptr%output_file) == 0) then
+                call test_failed(error,'Executable not linked with the library objects: "'// &
+                                       exe%link_flags//'"')
+                return
+            end if
+        end associate
+
+    end subroutine test_link_objects
 
     !> Helper to check if a build target is in a list of build_target_ptr
     logical function target_in(needle,haystack)

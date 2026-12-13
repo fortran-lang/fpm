@@ -86,6 +86,7 @@ subroutine build_model(model, settings, package_config, error)
     model%build_dir            = settings%build_dir
     model%build_prefix         = join_path(settings%build_dir, basename(model%compiler%fc))
     model%include_tests        = settings%build_tests
+    model%link_objects         = settings%link_objects
 
     ! Extract the current package configuration request
     package = package_config%export_config(target_platform,settings%features,settings%profile, &

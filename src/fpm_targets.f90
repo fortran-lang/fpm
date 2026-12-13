@@ -1111,6 +1111,7 @@ subroutine resolve_target_linking(targets, model, library, error)
     integer, allocatable :: package_deps(:),dep_target_ID(:)
     character(:), allocatable :: global_link_flags, local_link_flags
     character(:), allocatable :: global_include_flags, shared_lib_paths
+    type(build_target_t), pointer :: archive
 
 
     if (size(targets) == 0) return
@@ -1140,7 +1141,16 @@ subroutine resolve_target_linking(targets, model, library, error)
         static     = .false.
         monolithic = .true.
     end if
-    
+
+    if (model%link_objects .and. .not.monolithic) then
+        call fatal_error(error, "--link-objects needs a monolithic library: it links the "// &
+                         "objects of the static archive, and this package builds per-package "// &
+                         "static or shared libraries")
+        return
+    end if
+
+    nullify(archive)
+
     do i=1,size(targets)
 
         associate(target => targets(i)%ptr)
@@ -1200,10 +1210,21 @@ subroutine resolve_target_linking(targets, model, library, error)
             select case (target%target_type)
                 case (FPM_TARGET_ARCHIVE) 
                     
-                    ! This adds the monolithic archive to the link flags
-                    if (monolithic) global_link_flags = " " // target%output_file // global_link_flags
-
                     call get_link_objects(target%link_objects,target,is_exe=.false.)
+
+                    if (monolithic) then
+                        if (model%link_objects) then
+                            ! Link the archive's objects instead of the archive itself: every
+                            ! linker then sees all of them, with any link-time optimization
+                            ! data they hold, whatever the compiler and archiver
+                            archive => target
+                            if (size(target%link_objects) > 0) global_link_flags = " " // &
+                                string_cat(target%link_objects, " ") // global_link_flags
+                        else
+                            ! This adds the monolithic archive to the link flags
+                            global_link_flags = " " // target%output_file // global_link_flags
+                        end if
+                    end if
 
                     allocate(character(0) :: target%link_flags)
                     
@@ -1260,6 +1281,14 @@ subroutine resolve_target_linking(targets, model, library, error)
                             
 
                 case (FPM_TARGET_EXECUTABLE)
+
+                    ! Linked with the library's objects: depend on each of them, so that the
+                    ! executable's digest, and so its relinking, follows them and the option
+                    if (associated(archive)) then
+                        do j=1,size(archive%dependencies)
+                            call add_dependency(target, archive%dependencies(j)%ptr)
+                        end do
+                    end if
 
                     local_link_flags = ""
                     if (allocated(model%link_flags)) local_link_flags = model%link_flags
