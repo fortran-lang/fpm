@@ -39,6 +39,16 @@ test -f $dir/dependencies.json
 test ! -e $dir/filename
 rm $dir/manifest.json $dir/model.json $dir/dependencies.json
 
+# fpm publish stops with an error, not a crash, when fpm.toml has no [build] table
+publish_dir=$(mktemp -d)
+mkdir "$publish_dir/src"
+printf 'name = "pub"\nversion = "0.1.0"\nlicense = "MIT"\n' > "$publish_dir/fpm.toml"
+EXIT_CODE=0
+publish_out=$("$fpm" publish --dry-run -C "$publish_dir" 2>&1) || EXIT_CODE=$?
+test $EXIT_CODE -eq 1
+grep -q "module naming requirements" <<< "$publish_out"
+rm -rf "$publish_dir"
+
 # --verbose prints long flags and commands on one line, however fpm was compiled (#1405)
 long_macro=FPM_VERBOSE_LINE_$(printf '%0100d' 0)
 verbose_on_one_line() {
