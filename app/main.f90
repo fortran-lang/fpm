@@ -54,6 +54,7 @@ end if
 
 select type (settings => cmd_settings)
 type is (fpm_new_settings)
+type is (fpm_find_settings)
 class default
     if (.not.has_manifest(pwd_working)) then
         project_root = pwd_working
