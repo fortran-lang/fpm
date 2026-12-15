@@ -141,8 +141,11 @@ type, extends(serializable_t) :: package_t
     !> Array of sources
     type(srcfile_t), allocatable :: sources(:)
 
-    !> List of macros.
+    !> CPP configuration.
     type(preprocess_config_t) :: preprocess
+
+    !> fypp configuration, kept separate from cpp configuration
+    type(preprocess_config_t) :: fypp_preprocess
 
     !> Package version number.
     type(version_t), allocatable :: version
@@ -631,6 +634,7 @@ logical function package_is_same(this,that)
            end if
 
            if (.not.(this%preprocess==other%preprocess)) return
+           if (.not.(this%fypp_preprocess==other%fypp_preprocess)) return
            if (allocated(this%version).neqv.allocated(other%version)) return
            if (allocated(this%version)) then
              if (.not.(this%version==other%version)) return
@@ -689,6 +693,11 @@ subroutine package_dump_to_toml(self, table, error)
     call self%preprocess%dump_to_toml(ptr, error)
     if (allocated(error)) return
 
+    call add_table(table, "fypp_preprocess", ptr, error, 'package_t')
+    if (allocated(error)) return
+    call self%fypp_preprocess%dump_to_toml(ptr, error)
+    if (allocated(error)) return
+
     !> Create a fortran table
     call add_table(table, "fortran", ptr, error, 'package_t')
     if (allocated(error)) return
@@ -731,7 +740,7 @@ subroutine package_load_from_toml(self, table, error)
 
     integer :: ierr,ii,jj
     type(toml_key), allocatable :: keys(:),src_keys(:)
-    type(toml_table), pointer :: ptr_sources,ptr,ptr_fortran,ptr_preprocess
+    type(toml_table), pointer :: ptr_sources,ptr,ptr_fortran,ptr_preprocess,ptr_fypp_preprocess
     type(error_t), allocatable :: new_error
     character(len=:), allocatable :: version
 
@@ -778,6 +787,17 @@ subroutine package_load_from_toml(self, table, error)
 
                call self%preprocess%load_from_toml(ptr_preprocess,error)
                if (allocated(error)) return
+
+              case ("fypp_preprocess")
+
+                    call get_value(table, keys(ii), ptr_fypp_preprocess)
+                    if (.not.associated(ptr_fypp_preprocess)) then
+                        call fatal_error(error,'package_t: error retrieving fypp_preprocess table from TOML table')
+                        return
+                    end if
+
+                    call self%fypp_preprocess%load_from_toml(ptr_fypp_preprocess,error)
+                    if (allocated(error)) return
 
            case ("sources")
 

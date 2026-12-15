@@ -16,7 +16,7 @@ implicit none
 
 private
 public :: add_sources_from_dir, add_executable_sources
-public :: get_exe_name_with_suffix, add_srcfile
+public :: get_exe_name_with_suffix, add_srcfile, is_fypp_file
 
 character(4), parameter :: fortran_suffixes(2) = [".f90", &
                                                   ".f  "]
@@ -90,7 +90,7 @@ end subroutine list_fortran_suffixes
 
 !> Add to `sources` by looking for source files in `directory`
 subroutine add_sources_from_dir(sources,directory,scope,with_executables,with_f_ext,recurse,error,&
-                                preprocess,include_dirs)
+                                preprocess,include_dirs,only_files)
     !> List of `[[srcfile_t]]` objects to append to. Allocated if not allocated
     type(srcfile_t), allocatable, intent(inout), target :: sources(:)
     !> Directory in which to search for source files
@@ -109,6 +109,8 @@ subroutine add_sources_from_dir(sources,directory,scope,with_executables,with_f_
     type(preprocess_config_t), optional, intent(in) :: preprocess    
     !> Include directories, so that source digests cover the included files
     type(string_t), optional, intent(in) :: include_dirs(:)
+    !> If present, limit discovery to these canonical source paths
+    type(string_t), optional, intent(in) :: only_files(:)
 
     integer :: i
     logical, allocatable :: is_source(:), exclude_source(:)
@@ -139,6 +141,11 @@ subroutine add_sources_from_dir(sources,directory,scope,with_executables,with_f_
                  .not.(canon_path(file_names(i)%s) .in. existing_src_files) .and. &
                  (str_ends_with(lower(file_names(i)%s), f_ext) .or. &
                  str_ends_with(lower(file_names(i)%s), c_suffixes) ),i=1,size(file_names))]
+    if (present(only_files)) then
+        do i = 1, size(file_names)
+            if (is_source(i)) is_source(i) = canon_path(file_names(i)%s) .in. only_files
+        end do
+    end if
 
 
     src_file_names = pack(file_names,is_source)
@@ -310,6 +317,12 @@ function get_exe_name_with_suffix(source) result(suffixed)
     endif
 
 end function get_exe_name_with_suffix
+
+!> Whether a file has the `.fypp` extension (any case)
+logical function is_fypp_file(file_path)
+    character(*), intent(in) :: file_path
+    is_fypp_file = str_ends_with(lower(file_path), ".fypp")
+end function is_fypp_file
 
 !> Add one source file to a source file array with a loop (gcc-15 bug on array initializer)
 pure subroutine add_srcfile_one(list,new)

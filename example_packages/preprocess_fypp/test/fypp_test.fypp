@@ -1,0 +1,6 @@
+program fypp_test
+    use fypp_module, only: fypp_value, included_value
+    implicit none
+
+    if (fypp_value /= 23 .or. included_value /= 19) error stop 1
+end program fypp_test
