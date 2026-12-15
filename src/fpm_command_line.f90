@@ -692,6 +692,7 @@ contains
             &   ' --registry-cache'   // &
             &   ' --skip'             // &
             &   ' --all'              // &
+            &   ' --yes:y F'          // &
             &   ' --test'             // &
             &   ' --apps'             // &
             &   ' --examples'         // &
@@ -727,7 +728,8 @@ contains
 
                     call build_settings(cln, config_file=config_file)
 
-                    cln%clean_skip     = skip
+                    ! --yes answers the default prompt, which deletes what --skip deletes
+                    cln%clean_skip     = skip .or. lget('yes')
                     cln%registry_cache = lget('registry-cache')
                     cln%clean_all      = clean_all
                     cln%clean_test     = clean_test
@@ -903,7 +905,7 @@ contains
    '      [-- ARGS]                                                                 ', &    
    ' install [--profile PROF] [--flag FFLAGS] [--no-rebuild] [--prefix PATH]        ', &
    '         [--config-file PATH] [--registry-cache] [options]                      ', &
-   ' clean [--skip|--all] [--test] [--apps] [--examples] [--config-file PATH]       ', &
+   ' clean [--skip|--all] [-y] [--test] [--apps] [--examples] [--config-file PATH]  ', &
    '       [--registry-cache]                                                      ', &
    ' publish [--token TOKEN] [--show-package-version] [--show-upload-data]          ', &
    '         [--dry-run] [--verbose] [--config-file PATH]                           ', &
@@ -1035,8 +1037,8 @@ contains
     '    list [--list]                                                               ', &
     '    install [--profile PROF] [--flag FFLAGS] [--no-rebuild] [--prefix PATH]     ', &
     '            [options] [--config-file PATH] [--registry-cache]                    ', &
-    '    clean [--skip|--all] [--test] [--apps] [--examples] [--config-file PATH]     ', &
-    '          [--registry-cache]                                                    ', &
+    '    clean [--skip|--all] [-y] [--test] [--apps] [--examples]                    ', &
+    '          [--config-file PATH] [--registry-cache]                               ', &
     '    publish [--token TOKEN] [--show-package-version] [--show-upload-data]       ', &
     '            [--dry-run] [--verbose] [--config-file PATH]                        ', &
     '                                                                                ', &
@@ -1056,6 +1058,8 @@ contains
     '  --all      Delete directories in the build/ directory without        ', &
     '             prompting, including dependencies. Cannot be used together', &
     '             with --skip.                                              ', &
+    '  -y, --yes  Answer yes to the confirmation prompt of the clean        ', &
+    '             subcommand. Dependencies are kept.                        ', &
     '  --registry-cache  Delete registry cache.                             ', &
     '                                                                       ', &
     'VALID FOR ALL SUBCOMMANDS                                              ', &
@@ -1535,7 +1539,7 @@ contains
     ' clean(1) - delete the build', &
     '', &
     'SYNOPSIS', &
-    ' fpm clean [--skip|--all]', &
+    ' fpm clean [--skip|--all] [-y|--yes]', &
     ' fpm clean [--test] [--apps] [--examples]', &
     '', &
     'DESCRIPTION', &
@@ -1547,6 +1551,7 @@ contains
     'OPTIONS', &
     ' --skip              Delete the build without prompting but skip dependencies.', &
     ' --all               Delete the build without prompting including dependencies.', &
+    ' -y, --yes           Answer yes to the confirmation prompt.', &
     ' --test              Delete only test executables.', &
     ' --apps              Delete only application executables.', &
     ' --examples          Delete only example executables.', &
