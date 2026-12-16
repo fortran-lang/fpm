@@ -1394,10 +1394,27 @@ subroutine os_delete_dir(is_unix, dir, echo)
     character(len=*), intent(in) :: dir
     logical, intent(in), optional :: echo
 
+    character(len=:), allocatable :: quoted
+    integer :: i
+
+    ! Nothing to delete: a quoted empty path would be an error
+    if (len_trim(dir) == 0) return
+
+    ! Quote the path, so that the shell passes it as one argument
     if (is_unix) then
-        call run('rm -rf ' // dir, echo=echo,verbose=.false.)
+        ! Nothing is special inside single quotes except a single quote, written as '\''
+        quoted = "'"
+        do i = 1, len_trim(dir)
+            if (dir(i:i) == "'") then
+                quoted = quoted // "'\''"
+            else
+                quoted = quoted // dir(i:i)
+            end if
+        end do
+        call run('rm -rf ' // quoted // "'", echo=echo,verbose=.false.)
     else
-        call run('rmdir /s/q ' // dir, echo=echo,verbose=.false.)
+        ! A Windows path cannot contain a double quote
+        call run('rmdir /s/q "' // trim(dir) // '"', echo=echo,verbose=.false.)
     end if
 
 end subroutine os_delete_dir

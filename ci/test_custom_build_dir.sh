@@ -113,6 +113,19 @@ fi
 test -d not_a_build_dir
 echo "✓ clean works with custom build directory"
 
+# Test 8: clean deletes a build directory with a space in its name, and nothing else (#1451)
+echo "Test 8: clean with a space in the build directory name"
+rm -rf "spaced build" spaced
+# fpm build does not support a space in the build directory yet, so make one by hand
+mkdir -p "spaced build/gfortran_test" spaced
+touch "spaced build/.gitignore"
+"$fpm" clean --all --build-dir "spaced build"
+test ! -d "spaced build"
+test -d spaced
+test -d build
+rmdir spaced
+echo "✓ clean handles a space in the build directory name"
+
 # Cleanup test directories
 rm -rf custom_build_test env_build_test cli_override_test test_build_all not_a_build_dir
 popd
