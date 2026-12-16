@@ -5,8 +5,8 @@ submodule(fpm_find_package_index) package_index_s
   !! Implementation of package_index_t procedures.
   !! Adapted from berkeleylab/fpm-find; extract_packages uses the same hand-rolled
   !! block-YAML splitter from the original (splitting on "- name:" delimiters).
-  !! TODO: replace extract_packages body with fortran-yaml API calls once an
-  !!       fpm-compatible YAML library is available.
+  !! TODO: read the JSON index from https://fortran-lang.org/packages/index.json
+  !!       with jonquil instead (fortran-lang/webpage#751); no YAML parser is needed then.
 
   use fpm_strings, only : string_t
   implicit none

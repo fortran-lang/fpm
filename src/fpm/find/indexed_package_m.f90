@@ -57,7 +57,7 @@ module fpm_find_indexed_package
 
     pure module function matches(self, search_string, search_name, search_url, case_sensitive) result(match)
       !! True if any of the package's searchable entries contain search_string as a substring.
-      !! search_name/search_url restrict the search; when both are false all fields are searched.
+      !! search_name/search_url restrict the search; when both are false, all fields are searched.
       implicit none
       class(indexed_package_t), intent(in) :: self
       character(len=*), intent(in) :: search_string
