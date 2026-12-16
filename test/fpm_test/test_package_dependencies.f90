@@ -11,6 +11,7 @@ module test_package_dependencies
   use fpm_dependency
   use fpm_manifest_dependency
   use fpm_manifest_metapackages, only: metapackage_config_t
+  use fpm_manifest_preprocess, only: new_preprocessors
   use fpm_manifest, only: package_config_t, get_package_data
   use tomlf, only: toml_table, new_table
   use fpm_toml, only: toml_key, add_table, set_value, get_value
@@ -51,6 +52,7 @@ contains
         & new_unittest("cache-load-dump", test_cache_load_dump), &
         & new_unittest("cache-dump-load", test_cache_dump_load), &
         & new_unittest("cache-preserves-features", test_cache_preserves_features), &
+        & new_unittest("cache-preserves-preprocess", test_cache_preserves_preprocess), &
         & new_unittest("features-change-detection", test_features_change_detection), &
         & new_unittest("path-change-detection", test_path_change_detection), &
         & new_unittest("status-after-load", test_status), &
@@ -221,6 +223,90 @@ contains
     end if
 
   end subroutine test_cache_preserves_features
+
+  !> A dependency's preprocess table is compared with fpm.toml on every run,
+  !> so it must survive the cache round trip.  When it did not, every build
+  !> after the first saw a change and fetched the dependency again.
+  subroutine test_cache_preserves_preprocess(error)
+
+    !> Error handling
+    type(error_t), allocatable, intent(out) :: error
+
+    type(dependency_tree_t) :: deps
+    type(dependency_config_t) :: dep
+    type(toml_table) :: table
+    type(toml_table), pointer :: cpp
+    integer :: unit, id
+
+    call new_dependency_tree(deps)
+    call resize(deps%dep, 5)
+    deps%ndep = 2
+
+    !> dep1 asks for the C preprocessor with one macro
+    table = toml_table()
+    call add_table(table, "cpp", cpp)
+    call set_value(cpp, "macros", "FOO")
+    dep%name = "dep1"
+    dep%path = "fpm-tmp1-dir"
+    call new_preprocessors(dep%preprocess, table, error)
+    if (allocated(error)) return
+    call new_dependency_node(deps%dep(1), dep, proj_dir=dep%path)
+
+    !> dep2 has no preprocess table and must not pick up dep1's
+    call dependency_destroy(dep)
+    dep%name = "dep2"
+    dep%path = "fpm-tmp2-dir"
+    call new_dependency_node(deps%dep(2), dep, proj_dir=dep%path)
+
+    open (newunit=unit, status='scratch')
+    call deps%dump_cache(unit, error)
+    if (.not. allocated(error)) then
+      rewind (unit)
+
+      call new_dependency_tree(deps)
+      call resize(deps%dep, 2)
+      call deps%load_cache(unit, error)
+      close (unit)
+    end if
+    if (allocated(error)) return
+
+    id = deps%find("dep1")
+    if (id <= 0) then
+      call test_failed(error, "Dependency 'dep1' missing from the loaded cache")
+      return
+    end if
+    if (.not. allocated(deps%dep(id)%preprocess)) then
+      call test_failed(error, "Cached dependency 'dep1' lost its preprocess table")
+      return
+    end if
+    if (size(deps%dep(id)%preprocess) /= 1) then
+      call test_failed(error, "Expected one preprocessor on 'dep1' after the cache round trip")
+      return
+    end if
+    if (deps%dep(id)%preprocess(1)%name /= "cpp") then
+      call test_failed(error, "Preprocessor name not preserved by the cache round trip")
+      return
+    end if
+    if (.not. allocated(deps%dep(id)%preprocess(1)%macros)) then
+      call test_failed(error, "Preprocessor macros lost in the cache round trip")
+      return
+    end if
+    if (deps%dep(id)%preprocess(1)%macros(1)%s /= "FOO") then
+      call test_failed(error, "Preprocessor macros not preserved by the cache round trip")
+      return
+    end if
+
+    id = deps%find("dep2")
+    if (id <= 0) then
+      call test_failed(error, "Dependency 'dep2' missing from the loaded cache")
+      return
+    end if
+    if (allocated(deps%dep(id)%preprocess)) then
+      call test_failed(error, "Dependency 'dep2' inherited the previous entry's preprocess table")
+      return
+    end if
+
+  end subroutine test_cache_preserves_preprocess
 
   !> Differing features must mark a dependency as changed, so a cache entry
   !> written before the feature was requested is re-resolved instead of being

@@ -477,6 +477,7 @@ contains
         if (allocated(self%git)) deallocate(self%git)
         if (allocated(self%features)) deallocate(self%features)
         if (allocated(self%profile)) deallocate(self%profile)
+        if (allocated(self%preprocess)) deallocate(self%preprocess)
 
     end subroutine dependency_destroy
 

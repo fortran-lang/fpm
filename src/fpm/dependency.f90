@@ -63,7 +63,7 @@ module fpm_dependency
   use fpm_git, only: git_target_revision, git_target_default, git_revision, serializable_t
   use fpm_manifest, only: package_config_t, dependency_config_t, get_package_data, get_package_dependencies
   use fpm_manifest_dependency, only: manifest_has_changed, dependency_destroy
-  use fpm_manifest_preprocess, only: operator(==)
+  use fpm_manifest_preprocess, only: operator(==), new_preprocessors
   use fpm_strings, only: string_t, operator(.in.), operator(==), str
   use tomlf, only: toml_table, toml_key, toml_error, toml_stat, toml_array, len, add_array
   use fpm_toml, only: toml_serialize, get_value, set_value, add_table, set_string, get_list, set_list, &
@@ -1305,7 +1305,7 @@ contains
     character(len=:), allocatable :: version, url, obj, rev, proj_dir, profile
     type(string_t), allocatable :: features(:)
     type(toml_key), allocatable :: list(:)
-    type(toml_table), pointer :: ptr
+    type(toml_table), pointer :: ptr, pp_ptr
 
     call table%get_keys(list)
 
@@ -1343,6 +1343,15 @@ contains
           dep%proj_dir = windows_path(proj_dir)
         end if
         dep%done = .false.
+        ! The preprocess table is compared against fpm.toml on the next run,
+        ! so it has to come back from the cache or the dependency always
+        ! looks changed and is fetched again.
+        nullify (pp_ptr)
+        call get_value(ptr, "preprocess", pp_ptr, requested=.false.)
+        if (associated(pp_ptr)) then
+          call new_preprocessors(dep%preprocess, pp_ptr, error)
+          if (allocated(error)) exit
+        end if
         if (allocated(version)) then
           if (.not. allocated(dep%version)) allocate (dep%version)
           call new_version(dep%version, version, error)
@@ -1412,8 +1421,8 @@ contains
     !> Error handling
     type(error_t), allocatable, intent(out) :: error
 
-    integer :: ii
-    type(toml_table), pointer :: ptr
+    integer :: ii, ip
+    type(toml_table), pointer :: ptr, pp_ptr, prep_ptr
     character(len=:), allocatable :: proj_dir
 
     do ii = 1, self%ndep
@@ -1444,6 +1453,19 @@ contains
         if (allocated(error)) exit
         if (allocated(dep%profile)) then
           call set_value(ptr, "profile", dep%profile)
+        end if
+        if (allocated(dep%preprocess)) then
+          call add_table(ptr, "preprocess", pp_ptr)
+          do ip = 1, size(dep%preprocess)
+            call add_table(pp_ptr, dep%preprocess(ip)%name, prep_ptr)
+            call set_list(prep_ptr, "suffixes", dep%preprocess(ip)%suffixes, error)
+            if (allocated(error)) exit
+            call set_list(prep_ptr, "directories", dep%preprocess(ip)%directories, error)
+            if (allocated(error)) exit
+            call set_list(prep_ptr, "macros", dep%preprocess(ip)%macros, error)
+            if (allocated(error)) exit
+          end do
+          if (allocated(error)) exit
         end if
       end associate
     end do
