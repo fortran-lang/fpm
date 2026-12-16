@@ -60,11 +60,11 @@ module fpm_dependency
   use fpm_error, only: error_t, fatal_error
   use fpm_filesystem, only: exists, join_path, mkdir, canon_path, windows_path, list_files, is_dir, basename, &
                             os_delete_dir, get_temp_filename, parent_dir, is_absolute_path
-  use fpm_git, only: git_target_revision, git_target_default, git_revision, serializable_t
+  use fpm_git, only: git_descriptor, git_target_revision, git_target_default, git_revision, serializable_t
   use fpm_manifest, only: package_config_t, dependency_config_t, get_package_data, get_package_dependencies
   use fpm_manifest_dependency, only: manifest_has_changed, dependency_destroy
   use fpm_manifest_preprocess, only: operator(==)
-  use fpm_strings, only: string_t, operator(.in.), operator(==), str
+  use fpm_strings, only: string_t, operator(.in.), operator(==), str, lower
   use tomlf, only: toml_table, toml_key, toml_error, toml_stat, toml_array, len, add_array
   use fpm_toml, only: toml_serialize, get_value, set_value, add_table, set_string, get_list, set_list, &
                       load_table_from_unit, load_table_from_file
@@ -97,6 +97,8 @@ module fpm_dependency
     logical :: update = .false.
     !> Dependency was loaded from a cache
     logical :: cached = .false.
+    !> Existing checkout to refresh on a named update
+    logical, private :: refresh = .false.
     !> Internal: package dependencies of this node 
     type(string_t), allocatable :: package_dep(:)    
   contains
@@ -533,7 +535,7 @@ contains
     !> Error handling
     type(error_t), allocatable, intent(out) :: error
 
-    integer :: id
+    integer :: id, descriptor
 
     if (self%has_dependency(dependency)) then
       ! A dependency with this same name is already in the dependency tree.
@@ -549,8 +551,10 @@ contains
           if (self%verbosity > 0) write (self%unit, out_fmt) "Dependency change detected:", dependency%name
           self%dep(id)%update = .true.
         else
-          ! Store the cached one
+          ! The cache stores the object name but loses the distinction between tags, branches and revisions.
+          if (allocated(dependency%git)) descriptor = self%dep(id)%git%descriptor
           self%dep(id) = dependency
+          if (allocated(dependency%git)) self%dep(id)%git%descriptor = descriptor
           self%dep(id)%update = .false.
         end if
       end if
@@ -604,24 +608,26 @@ contains
     end if
 
     associate (dep => self%dep(id))
-      if (allocated(dep%git) .and. dep%update) then
+      if (allocated(dep%git) .and. (dep%update .or. dep%refresh)) then
         if (self%verbosity > 0) write (self%unit, out_fmt) "Update:", dep%name
         proj_dir = join_path(self%dep_dir, dep%name)
         call dep%git%checkout(proj_dir, error)
         if (allocated(error)) return
 
-        ! Unset dependency and remove updatable attribute
+        ! Resolve the package again after checkout.
         dep%done = .false.
-        dep%update = .false.
 
-        ! Now decent into the dependency tree, level for level
         do while (.not. self%finished())
           call self%resolve(root, error)
           if (allocated(error)) exit
         end do
         if (allocated(error)) return
+
+        ! Resolving dependencies can reallocate the array behind dep.
+        self%dep(id)%refresh = .false.
       end if
     end associate
+    self%dep(id)%update = .false.
 
   end subroutine update_dependency
 
@@ -633,12 +639,22 @@ contains
     type(error_t), allocatable, intent(out) :: error
 
     integer :: i
+    logical :: updated
 
-    ! Update dependencies where needed
+    ! Builds only refresh dependencies known to have changed. A named update
+    ! also fetches branches and tags that may have moved upstream.
+    updated = .false.
     do i = 1, self%ndep
+      if (.not. self%dep(i)%update) cycle
       call self%update(self%dep(i)%name, error)
       if (allocated(error)) return
+      updated = .true.
     end do
+
+    if (updated .and. allocated(self%cache)) then
+      call self%dump_cache(self%cache, error)
+      if (allocated(error)) return
+    end if
 
   end subroutine update_tree
 
@@ -1066,9 +1082,6 @@ contains
     !> Error handling
     type(error_t), allocatable, intent(out) :: error
 
-    logical :: update
-
-    update = .false.
     if (node%name /= package%name) then
       call fatal_error(error, "Dependency name '"//package%name// &
         & "' found, but expected '"//node%name//"' instead")
@@ -1080,13 +1093,21 @@ contains
 
     if (allocated(node%git) .and. present(revision)) then
       node%revision = revision
-      if (.not. fetch) then
-        ! Change in revision ID was checked already. Only update if ALL git information is missing
-        update = .not. allocated(node%git%url)
+      node%refresh = .not. fetch
+      if (.not. allocated(node%git%url)) node%update = .true.
+      if (node%git%descriptor == git_descriptor%revision .and. allocated(node%git%object)) then
+        associate (obj => node%git%object)
+          ! A full commit ID can be checked offline, even without a cache entry.
+          if (len(obj) == len_trim(revision) .and. verify(lower(obj), "0123456789abcdef") == 0) then
+            if (lower(obj) /= lower(revision)) node%update = .true.
+          else if (len(obj) >= 4 .and. len(obj) < len_trim(revision)) then
+            ! Git cannot fetch an abbreviated commit ID by name.
+            if (lower(obj) == revision(:len(obj))) node%refresh = .false.
+          end if
+        end associate
       end if
     end if
   
-    if (update) node%update = update
     node%done = .true.  
     
   end subroutine register
@@ -1700,6 +1721,7 @@ contains
         self%done = .false.
         self%update = .false.
         self%cached = .false.
+        self%refresh = .false.
 
     end subroutine destroy_dependency_node
 
