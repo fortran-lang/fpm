@@ -423,6 +423,12 @@ Export manifest
 Export dependency tree</p><a href="../proc/cmd_export.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
                </tr>
 			   <tr>
+                 <td><a href='../proc/cmd_find.html'>cmd_find</a></td>
+                 <td><a href='../module/fpm_cmd_find.html'>fpm_cmd_find</a></td>
+                 <td>Subroutine</td>
+                 <td></td>
+               </tr>
+			   <tr>
                  <td><a href='../proc/cmd_install.html'>cmd_install</a></td>
                  <td><a href='../module/fpm_cmd_install.html'>fpm_cmd_install</a></td>
                  <td>Subroutine</td>
@@ -656,7 +662,7 @@ Returns an error if the variable did not exist in the first place</p><a href="..
                  <td><p>Code git descriptor to a string</p></td>
                </tr>
 			   <tr>
-                 <td><a href='../proc/destroy.html'>destroy</a></td>
+                 <td><a href='../proc/destroy~2.html'>destroy</a></td>
                  <td><a href='../module/fpm_meta_base.html'>fpm_meta_base</a></td>
                  <td>Subroutine</td>
                  <td></td>
@@ -691,16 +697,16 @@ stay with that argument. The flags are split on blanks, not parsed, so Windows p
 keep their backslashes.</p></td>
                </tr>
 			   <tr>
-                 <td><a href='../proc/dump_to_toml~4.html'>dump_to_toml</a></td>
+                 <td><a href='../proc/dump_to_toml~3.html'>dump_to_toml</a></td>
+                 <td><a href='../module/fpm_compiler.html'>fpm_compiler</a></td>
+                 <td>Subroutine</td>
+                 <td><p>Dump dependency to toml table</p><a href="../proc/dump_to_toml~3.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
+               </tr>
+			   <tr>
+                 <td><a href='../proc/dump_to_toml~7.html'>dump_to_toml</a></td>
                  <td><a href='../module/fpm_git.html'>fpm_git</a></td>
                  <td>Subroutine</td>
                  <td><p>Dump dependency to toml table</p></td>
-               </tr>
-			   <tr>
-                 <td><a href='../proc/dump_to_toml~9.html'>dump_to_toml</a></td>
-                 <td><a href='../module/fpm_compiler.html'>fpm_compiler</a></td>
-                 <td>Subroutine</td>
-                 <td><p>Dump dependency to toml table</p><a href="../proc/dump_to_toml~9.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
                </tr>
 			   <tr>
                  <td><a href='../proc/ends_with_blank.html'>ends_with_blank</a></td>
@@ -1196,7 +1202,13 @@ All checks passed!</p></td>
 installation: AOCC, like other classic flang installs, also calls its compiler flang</p></td>
                </tr>
 			   <tr>
-                 <td><a href='../proc/info~4.html'>info</a></td>
+                 <td><a href='../interface/indexed_package_t.html'>indexed_package_t</a></td>
+                 <td><a href='../module/fpm_find_indexed_package.html'>fpm_find_indexed_package</a></td>
+                 <td>Interface</td>
+                 <td></td>
+               </tr>
+			   <tr>
+                 <td><a href='../proc/info~7.html'>info</a></td>
                  <td><a href='../module/fpm_git.html'>fpm_git</a></td>
                  <td>Subroutine</td>
                  <td><p>Show information on git target</p></td>
@@ -1408,16 +1420,16 @@ installed next to it, which LLVM flang does not have</p></td>
                  <td><p>Get file &amp; directory names in directory <code>dir</code> using iso_c_binding.</p><a href="../proc/list_files.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
                </tr>
 			   <tr>
-                 <td><a href='../proc/load_from_toml~4.html'>load_from_toml</a></td>
-                 <td><a href='../module/fpm_git.html'>fpm_git</a></td>
-                 <td>Subroutine</td>
-                 <td><p>Read dependency from toml table (no checks made at this stage)</p><a href="../proc/load_from_toml~4.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
-               </tr>
-			   <tr>
-                 <td><a href='../proc/load_from_toml~9.html'>load_from_toml</a></td>
+                 <td><a href='../proc/load_from_toml~3.html'>load_from_toml</a></td>
                  <td><a href='../module/fpm_compiler.html'>fpm_compiler</a></td>
                  <td>Subroutine</td>
                  <td><p>Read dependency from toml table (no checks made at this stage)</p></td>
+               </tr>
+			   <tr>
+                 <td><a href='../proc/load_from_toml~7.html'>load_from_toml</a></td>
+                 <td><a href='../module/fpm_git.html'>fpm_git</a></td>
+                 <td>Subroutine</td>
+                 <td><p>Read dependency from toml table (no checks made at this stage)</p><a href="../proc/load_from_toml~7.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
                </tr>
 			   <tr>
                  <td><a href='../proc/load_table_from_file.html'>load_table_from_file</a></td>
@@ -1461,6 +1473,12 @@ installed next to it, which LLVM flang does not have</p></td>
                  <td><a href='../module/fpm_environment.html'>fpm_environment</a></td>
                  <td>Function</td>
                  <td><p>Match os_name to os_type enum (similar to profiles.f90)</p></td>
+               </tr>
+			   <tr>
+                 <td><a href='../proc/minutes_since_epoch.html'>minutes_since_epoch</a></td>
+                 <td><a href='../module/fpm_cmd_find.html'>fpm_cmd_find</a></td>
+                 <td>Function</td>
+                 <td><p>UTC minutes since 1970-01-01 00:00 for a date_and_time values(8) array</p></td>
                </tr>
 			   <tr>
                  <td><a href='../proc/mkdir.html'>mkdir</a></td>
@@ -1695,6 +1713,12 @@ and return .TRUE. if they match and .FALSE. otherwise</p></td>
                  <td><p>Return string describing the OS type flag</p></td>
                </tr>
 			   <tr>
+                 <td><a href='../interface/package_index_t.html'>package_index_t</a></td>
+                 <td><a href='../module/fpm_find_package_index.html'>fpm_find_package_index</a></td>
+                 <td>Interface</td>
+                 <td></td>
+               </tr>
+			   <tr>
                  <td><a href='../proc/parent_dir.html'>parent_dir</a></td>
                  <td><a href='../module/fpm_filesystem.html'>fpm_filesystem</a></td>
                  <td>Function</td>
@@ -1812,15 +1836,15 @@ by re-opening it first, which NAG 7.2 rejects for a unit from NEWUNIT=</p></td>
                </tr>
 			   <tr>
                  <td><a href='../interface/resize.html'>resize</a></td>
-                 <td><a href='../module/fpm_dependency.html'>fpm_dependency</a></td>
-                 <td>Interface</td>
-                 <td><p>Overloaded reallocation interface</p></td>
-               </tr>
-			   <tr>
-                 <td><a href='../interface/resize~2.html'>resize</a></td>
                  <td><a href='../module/fpm_strings.html'>fpm_strings</a></td>
                  <td>Interface</td>
                  <td></td>
+               </tr>
+			   <tr>
+                 <td><a href='../interface/resize~2.html'>resize</a></td>
+                 <td><a href='../module/fpm_dependency.html'>fpm_dependency</a></td>
+                 <td>Interface</td>
+                 <td><p>Overloaded reallocation interface</p></td>
                </tr>
 			   <tr>
                  <td><a href='../proc/resize_dependency_config.html'>resize_dependency_config</a></td>
@@ -1842,10 +1866,10 @@ by re-opening it first, which NAG 7.2 rejects for a unit from NEWUNIT=</p></td>
  based on any modules used by the corresponding source file.</p><a href="../proc/resolve_module_dependencies.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
                </tr>
 			   <tr>
-                 <td><a href='../proc/run~2.html'>run</a></td>
+                 <td><a href='../proc/run.html'>run</a></td>
                  <td><a href='../module/fpm_filesystem.html'>fpm_filesystem</a></td>
                  <td>Subroutine</td>
-                 <td><p>Execute the specified system command. Optionally</p><a href="../proc/run~2.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
+                 <td><p>Execute the specified system command. Optionally</p><a href="../proc/run.html" class="pull-right"><emph>Read more&hellip;</emph></a></td>
                </tr>
 			   <tr>
                  <td><a href='../proc/run_argv.html'>run_argv</a></td>
@@ -2108,7 +2132,7 @@ in case of errors.</p></td>
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-15 09:36 +0000             </p>
+ on 2026-12-17 07:41 +0000             </p>
           </div>
         </div>
         <br>
