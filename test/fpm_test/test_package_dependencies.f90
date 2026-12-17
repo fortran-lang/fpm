@@ -233,7 +233,7 @@ contains
     type(error_t), allocatable, intent(out) :: error
 
     type(dependency_tree_t) :: deps
-    type(dependency_config_t) :: dep
+    type(dependency_config_t) :: dep, dep2
     type(toml_table) :: table
     type(toml_table), pointer :: cpp
     integer :: unit, id
@@ -253,10 +253,9 @@ contains
     call new_dependency_node(deps%dep(1), dep, proj_dir=dep%path)
 
     !> dep2 has no preprocess table and must not pick up dep1's
-    call dependency_destroy(dep)
-    dep%name = "dep2"
-    dep%path = "fpm-tmp2-dir"
-    call new_dependency_node(deps%dep(2), dep, proj_dir=dep%path)
+    dep2%name = "dep2"
+    dep2%path = "fpm-tmp2-dir"
+    call new_dependency_node(deps%dep(2), dep2, proj_dir=dep2%path)
 
     open (newunit=unit, status='scratch')
     call deps%dump_cache(unit, error)
