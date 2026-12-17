@@ -60,7 +60,8 @@ contains
             & new_unittest("feature-library-type-implicit", test_feature_library_type_implicit), &
             & new_unittest("feature-library-keys-override", test_feature_library_keys_override), &
             & new_unittest("feature-library-two-features", test_feature_library_two_features, &
-            &              should_fail=.true.) &
+            &              should_fail=.true.), &
+            & new_unittest("default-debug-ifx-no-msan", test_default_debug_ifx_no_msan) &
             & ]
 
     end subroutine collect_features
@@ -2068,5 +2069,22 @@ contains
                                                verbose=.false., error=error)
 
     end subroutine test_feature_library_two_features
+    !> Test that the default ifx debug flags on Linux do not turn on MemorySanitizer (-check uninit)
+    subroutine test_default_debug_ifx_no_msan(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        type(feature_collection_t) :: collection
+        type(feature_config_t) :: feature
+
+        collection = default_debug_feature()
+
+        feature = collection%extract_for_target(platform_config_t(id_intel_llvm_nix, OS_LINUX), error)
+        if (allocated(error)) return
+        if (index(feature%flags, "-check all,nouninit") == 0) then
+            call test_failed(error, "ifx debug flags on Linux enable -check uninit: '"//feature%flags//"'")
+            return
+        end if
+
+    end subroutine test_default_debug_ifx_no_msan
 
 end module test_features
