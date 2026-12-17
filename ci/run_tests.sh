@@ -55,6 +55,18 @@ if verbose_on_one_line "$wrapped_out"; then
   exit 1
 fi
 
+# fpm publish writes fpm_model.json before git archive adds it to the tarball
+archive_dir=$(mktemp -d)
+mkdir "$archive_dir/src"
+printf 'module pub\nend module pub\n' > "$archive_dir/src/pub.f90"
+printf 'name = "pub"\nversion = "0.1.0"\nlicense = "MIT"\n[build]\nmodule-naming = true\n' > "$archive_dir/fpm.toml"
+git -C "$archive_dir" init -q
+git -C "$archive_dir" add .
+git -C "$archive_dir" -c user.name=fpm -c user.email=fpm@example.com commit -q -m init
+archive_out=$("$fpm" publish --token abc --dry-run -C "$archive_dir")
+grep -q "Dry run successful" <<< "$archive_out"
+rm -rf "$archive_dir"
+
 pushd hello_fpm
 "$fpm" build
 "$fpm" run --target hello_fpm
