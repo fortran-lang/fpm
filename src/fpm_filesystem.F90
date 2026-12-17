@@ -11,7 +11,7 @@ module fpm_filesystem
         str_begins_with_str, string_cat, str
     use iso_c_binding, only: c_char, c_ptr, c_int, c_null_char, c_associated, c_f_pointer
     use fpm_error, only : fpm_stop, error_t, fatal_error
-    use shlex_module, only: sh_split => split, ms_split, quote => ms_quote
+    use shlex_module, only: sh_split => split, ms_split, ms_quote, sh_quote
     implicit none
     private
     public :: basename, canon_path, dirname, is_dir, join_path, number_of_rows, list_files, get_local_prefix, &
@@ -245,7 +245,7 @@ logical function is_dir(dir)
         is_dir = c_is_dir(dir(1:len_trim(dir))//c_null_char) /= 0
         return
 #else
-        call run( "test -d " // quote(trim(dir)) , &
+        call run( "test -d " // sh_quote(trim(dir)) , &
                 & exitstat=stat,echo=.false.,verbose=.false.)
 #endif
 
@@ -1394,27 +1394,14 @@ subroutine os_delete_dir(is_unix, dir, echo)
     character(len=*), intent(in) :: dir
     logical, intent(in), optional :: echo
 
-    character(len=:), allocatable :: quoted
-    integer :: i
-
     ! Nothing to delete: a quoted empty path would be an error
     if (len_trim(dir) == 0) return
 
     ! Quote the path, so that the shell passes it as one argument
     if (is_unix) then
-        ! Nothing is special inside single quotes except a single quote, written as '\''
-        quoted = "'"
-        do i = 1, len_trim(dir)
-            if (dir(i:i) == "'") then
-                quoted = quoted // "'\''"
-            else
-                quoted = quoted // dir(i:i)
-            end if
-        end do
-        call run('rm -rf ' // quoted // "'", echo=echo,verbose=.false.)
+        call run('rm -rf ' // sh_quote(trim(dir)), echo=echo,verbose=.false.)
     else
-        ! A Windows path cannot contain a double quote
-        call run('rmdir /s/q "' // trim(dir) // '"', echo=echo,verbose=.false.)
+        call run('rmdir /s/q ' // ms_quote(trim(dir), for_cmd=.true.), echo=echo,verbose=.false.)
     end if
 
 end subroutine os_delete_dir
