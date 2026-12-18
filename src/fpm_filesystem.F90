@@ -539,14 +539,14 @@ subroutine mkdir(dir, echo)
 #ifndef FPM_BOOTSTRAP
             echo_local = .true.
             if (present(echo)) echo_local = echo
-            if (echo_local) print '(a)', ' + mkdir -p ' // dir
+            if (echo_local) print '(a)', ' + mkdir -p ' // sh_quote(trim(dir))
             stat = c_mkdir_p(dir(1:len_trim(dir))//c_null_char)
 #else
-            call run('mkdir -p ' // dir, exitstat=stat,echo=echo,verbose=.false.)
+            call run('mkdir -p ' // sh_quote(trim(dir)), exitstat=stat,echo=echo,verbose=.false.)
 #endif
 
         case (OS_WINDOWS)
-            call run("mkdir " // windows_path(dir), &
+            call run("mkdir " // ms_quote(windows_path(trim(dir)), for_cmd=.true.), &
                     & echo=echo, exitstat=stat,verbose=.false.)
 
     end select
