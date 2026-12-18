@@ -36,6 +36,7 @@ contains
     type(downloader_t) :: downloader
     type(build_lock_t) :: lock
     integer :: i
+    logical :: module_naming
 
     ! Get package data to determine package version.
     call get_package_data(package, 'fpm.toml', error, apply_defaults=.true.)
@@ -48,7 +49,10 @@ contains
 
     !> Checks before uploading the package.
     if (.not. allocated(package%license)) call fpm_stop(1, 'No license specified in fpm.toml.')
-    if (.not. package%build%module_naming) call fpm_stop(1, 'The package does not meet the module naming requirements. '// &
+    ! Without a [build] table, module naming is not enabled
+    module_naming = .false.
+    if (allocated(package%build)) module_naming = package%build%module_naming
+    if (.not. module_naming) call fpm_stop(1, 'The package does not meet the module naming requirements. '// &
       & 'Please set "module-naming = true" in fpm.toml [build] or specify a custom module prefix.')
     if (.not. allocated(version)) call fpm_stop(1, 'No version specified in fpm.toml.')
     if (version%s() == '0') call fpm_stop(1, 'Invalid version: "'//version%s()//'".')
