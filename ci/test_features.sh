@@ -363,6 +363,36 @@ rm -rf build
 grep -q "BASELINE active" output.txt || { echo "ERROR: BASELINE not active with no explicit profile"; exit 1; }
 echo "Implicit build includes default features"
 
+# Test: FPM_PROFILE selects the profile when --profile is not given
+echo "Test: FPM_PROFILE=release without --profile"
+rm -rf build
+FPM_PROFILE=release "$fpm" run > output.txt
+grep -q "BASELINE active" output.txt || { echo "ERROR: BASELINE not active with FPM_PROFILE=release"; exit 1; }
+grep -q "RELEASE active" output.txt || { echo "ERROR: RELEASE not active with FPM_PROFILE=release"; exit 1; }
+echo "FPM_PROFILE selects the profile"
+
+# Test: --profile overrides FPM_PROFILE
+echo "Test: --profile debug overrides FPM_PROFILE=release"
+rm -rf build
+FPM_PROFILE=release "$fpm" run --profile debug > output.txt
+grep -q "DEBUG active" output.txt || { echo "ERROR: DEBUG not active with --profile debug"; exit 1; }
+if grep -q "RELEASE active" output.txt; then
+    echo "ERROR: FPM_PROFILE should not apply when --profile is given"
+    exit 1
+fi
+echo "--profile overrides FPM_PROFILE"
+
+# Test: --features is not an error with FPM_PROFILE, and FPM_PROFILE is ignored
+echo "Test: --features ignores FPM_PROFILE"
+rm -rf build
+FPM_PROFILE=myprofile "$fpm" run --features debug > output.txt
+grep -q "DEBUG active" output.txt || { echo "ERROR: DEBUG not active with --features debug"; exit 1; }
+if grep -q "CUSTOM active" output.txt; then
+    echo "ERROR: FPM_PROFILE should not apply when --features is given"
+    exit 1
+fi
+echo "--features ignores FPM_PROFILE"
+
 # Cleanup
 rm -rf build output.txt
 popd

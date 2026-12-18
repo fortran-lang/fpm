@@ -181,7 +181,7 @@ character(len=80), parameter :: help_text_build_common(*) = [character(len=80) :
     '                   a feature profile defined in fpm.toml. Feature profiles     ',&
     '                   group multiple features together. Cannot be used with        ',&
     '                   --features. If --flag is not specified the "debug" flags    ',&
-    '                   default.                                                     ',&
+    '                   default, unless set by the environment variable FPM_PROFILE.',&
     ' --features LIST   Comma-separated list of features to enable (defined in      ',&
     '                   fpm.toml). Cannot be used with --profile.                   ',&
     '                   Example: `fpm build --features mpi,openmp,hdf5 `             ',&
@@ -255,7 +255,11 @@ character(len=80), parameter :: help_text_environment(*) = [character(len=80) ::
     '                   will be overwritten by --build-dir command line option', &
     '', &
     ' FPM_JOBS          sets the number of targets to build at once', &
-    '                   will be overwritten by --jobs command line option' &
+    '                   will be overwritten by --jobs command line option', &
+    '', &
+    ' FPM_PROFILE       sets the profile used when --profile is not given, e.g.', &
+    '                   "release"; ignored when --features is given', &
+    '                   will be overwritten by --profile command line option' &
     ]
 
 contains
@@ -277,7 +281,8 @@ contains
             & fflags_env = "FFLAGS", cflags_env = "CFLAGS", cxxflags_env = "CXXFLAGS", &
             & ldflags_env = "LDFLAGS", fc_default = "gfortran", cc_default = " ", ar_default = " ", &
             & flags_default = " ", cxx_env = "CXX", cxx_default = " ", build_dir_env = "BUILD_DIR", &
-            & build_dir_default = "build", jobs_env = "JOBS", jobs_default = "0"
+            & build_dir_default = "build", jobs_env = "JOBS", jobs_default = "0", &
+            & profile_env = "PROFILE", profile_default = " "
         type(error_t), allocatable :: error
 
         call set_help()
@@ -336,7 +341,7 @@ contains
           ' --runner-args " "'
 
         compiler_args = &
-          ' --profile " "' // &
+          ' --profile "'//get_fpm_env(profile_env, profile_default)//'"' // &
           ' --features " "' // &
           ' --no-prune F' // &
           ' --compiler "'//get_fpm_env(fc_env, fc_default)//'"' // &
@@ -1789,8 +1794,10 @@ contains
             if (allocated(self%features)) deallocate(self%features)
         end if
         
-        if (specified('profile') .and. len_trim(prof) > 0) then 
-            self%profile = prof
+        ! A profile from FPM_PROFILE (the default of --profile) applies unless
+        ! --features is given on the command line, which takes precedence over it
+        if (len_trim(prof) > 0 .and. (specified('profile') .or. .not.specified('features'))) then
+            self%profile = trim(adjustl(prof))
         else
             if (allocated(self%profile)) deallocate(self%profile)
         end if
