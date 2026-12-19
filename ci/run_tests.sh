@@ -286,6 +286,14 @@ popd
 
 pushd preprocess_per_dependency
 "$fpm" run
+
+# Build again: the dependency's preprocess table is read back from the
+# cache, so the dependency must not be seen as changed
+"$fpm" build > rebuild.log 2>&1
+if grep -q "Dependency change detected" rebuild.log; then
+  echo "Dependency with a preprocess table was seen as changed on rebuild";
+  exit 1;
+fi
 popd
 
 pushd preprocess_hello
