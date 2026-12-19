@@ -1221,19 +1221,29 @@ contains
         !> Error handling
         type(error_t), allocatable, intent(out) :: error
 
-        type(install_config_t) :: install
+        type(install_config_t) :: install, other
 
         integer :: loop
 
         do loop=1,2
 
            install % library = mod(loop,2)==0
+           ! First pass without data entries, second pass with them
+           if (loop==2) install % data = [string_t("share"), string_t("README.md")]
 
             ! Test full object
             call install%test_serialization('install_config_roundtrip',error)
             if (allocated(error)) return
 
         end do
+
+        ! Configurations that differ only in their data entries are not the same
+        other = install
+        other % data = [string_t("share")]
+        if (install == other) then
+            call fatal_error(error, 'install_config_t: different data entries compare equal')
+            return
+        end if
 
     end subroutine install_config_roundtrip
 

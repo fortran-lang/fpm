@@ -81,6 +81,9 @@ contains
             & new_unittest("install-library", test_install_library), &
             & new_unittest("install-empty", test_install_empty), &
             & new_unittest("install-module-dir", test_install_module_dir), &
+            & new_unittest("install-data", test_install_data), &
+            & new_unittest("install-data-string", test_install_data_string), &
+            & new_unittest("install-data-wrongtype", test_install_data_wrongtype, should_fail=.true.), &
             & new_unittest("install-wrongkey", test_install_wrongkey, should_fail=.true.), &
             & new_unittest("preprocess-empty", test_preprocess_empty), &
             & new_unittest("preprocess-wrongkey", test_preprocess_wrongkey, should_fail=.true.), &
@@ -1421,6 +1424,92 @@ contains
         end if
 
     end subroutine test_install_module_dir
+
+    !> A list of data files and directories is read in order
+    subroutine test_install_data(error)
+        use fpm_manifest_install
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(toml_table) :: table
+        type(install_config_t) :: install
+        type(string_t), allocatable :: data(:)
+
+        table = toml_table()
+        data = [string_t("share/tables"), string_t("README.md")]
+        call set_list(table, "data", data, error)
+        if (allocated(error)) return
+
+        call new_install_config(install, table, error)
+        if (allocated(error)) return
+
+        if (.not.allocated(install%data)) then
+            call test_failed(error, "Data list should be allocated")
+            return
+        end if
+
+        if (size(install%data) /= 2) then
+            call test_failed(error, "Data list should have two entries")
+            return
+        end if
+
+        if (install%data(1)%s /= "share/tables" .or. install%data(2)%s /= "README.md") then
+            call test_failed(error, "Data entries should match input")
+            return
+        end if
+
+    end subroutine test_install_data
+
+    !> A single string is read as a one-entry data list
+    subroutine test_install_data_string(error)
+        use fpm_manifest_install
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(toml_table) :: table
+        type(install_config_t) :: install
+
+        table = toml_table()
+        call set_value(table, "data", "share")
+
+        call new_install_config(install, table, error)
+        if (allocated(error)) return
+
+        if (.not.allocated(install%data)) then
+            call test_failed(error, "Data list should be allocated")
+            return
+        end if
+
+        if (size(install%data) /= 1) then
+            call test_failed(error, "Data list should have one entry")
+            return
+        end if
+
+        if (install%data(1)%s /= "share") then
+            call test_failed(error, "Data entry should match input")
+            return
+        end if
+
+    end subroutine test_install_data_string
+
+    !> A data entry that is not a string is an error
+    subroutine test_install_data_wrongtype(error)
+        use fpm_manifest_install
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(toml_table) :: table
+        type(install_config_t) :: install
+
+        table = toml_table()
+        call set_value(table, "data", 1)
+
+        call new_install_config(install, table, error)
+
+    end subroutine test_install_data_wrongtype
 
     subroutine test_preprocess_empty(error)
         use fpm_manifest_preprocess

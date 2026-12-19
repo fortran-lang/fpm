@@ -9,11 +9,12 @@ module fpm_installer
   use fpm_error, only : error_t, fatal_error
   use fpm_targets, only: build_target_t, FPM_TARGET_ARCHIVE, FPM_TARGET_SHARED, FPM_TARGET_NAME
   use fpm_filesystem, only : join_path, mkdir, exists, unix_path, windows_path, get_local_prefix, &
-      basename
+      basename, is_dir, list_files, parent_dir, is_absolute_path
+  use fpm_strings, only : string_t
 
   implicit none
   private
-  public :: installer_t, new_installer
+  public :: installer_t, new_installer, check_data_entry
 
   !> Declaration of the installer type
   type :: installer_t
@@ -29,6 +30,8 @@ module fpm_installer
     character(len=:), allocatable :: includedir
     !> Module directory relative to the installation prefix
     character(len=:), allocatable :: moduledir
+    !> Data directory relative to the installation prefix
+    character(len=:), allocatable :: datadir
     !> Output unit for informative printout
     integer :: unit = output_unit
     !> Verbosity of the installer
@@ -52,6 +55,8 @@ module fpm_installer
     procedure :: install_module
     !> Install a test program in its correct subdirectory
     procedure :: install_test
+    !> Install a data file or directory in the package's data subdirectory
+    procedure :: install_data
     !> Install a generic file into a subdirectory in the installation prefix
     procedure :: install
     !> Run an installation command, type-bound for unit testing purposes
@@ -76,6 +81,9 @@ module fpm_installer
   !> Default name of the module subdirectory
   character(len=*), parameter :: default_moduledir = "include"
 
+  !> Default name of the data subdirectory
+  character(len=*), parameter :: default_datadir = "share"
+
   !> Copy command on Unix platforms
   character(len=*), parameter :: default_copy_unix = "cp"
 
@@ -98,7 +106,7 @@ contains
 
   !> Create a new instance of an installer
   subroutine new_installer(self, prefix, bindir, libdir, includedir, moduledir, testdir, verbosity, &
-          copy, move)
+          copy, move, datadir)
     !> Instance of the installer
     type(installer_t), intent(out) :: self
     !> Path to installation directory
@@ -119,6 +127,8 @@ contains
     character(len=*), intent(in), optional :: copy
     !> Move command
     character(len=*), intent(in), optional :: move
+    !> Data directory relative to the installation prefix
+    character(len=*), intent(in), optional :: datadir
 
     self%os = get_os_type()
 
@@ -155,10 +165,16 @@ contains
       self%moduledir = default_moduledir
     end if
     
-    if (present(testdir)) then 
+    if (present(testdir)) then
       self%testdir = testdir
     else
-      self%testdir = default_testdir  
+      self%testdir = default_testdir
+    end if
+
+    if (present(datadir)) then
+      self%datadir = datadir
+    else
+      self%datadir = default_datadir
     end if
 
     if (present(prefix)) then
@@ -315,6 +331,96 @@ contains
 
     call self%install(module, self%moduledir, error)
   end subroutine install_module
+
+  !> Install a data file, or every file in a data directory, into
+  !> `<datadir>/<package>` in the installation prefix. Each file keeps its path
+  !> relative to the package root, so `data/table.dat` is installed to
+  !> `<prefix>/<datadir>/<package>/data/table.dat`.
+  subroutine install_data(self, package_name, entry, error)
+    !> Instance of the installer
+    class(installer_t), intent(inout) :: self
+    !> Name of the package the data belongs to
+    character(len=*), intent(in) :: package_name
+    !> Path of the data file or directory, relative to the package root
+    character(len=*), intent(in) :: entry
+    !> Error handling
+    type(error_t), allocatable, intent(out) :: error
+
+    type(string_t), allocatable :: files(:)
+    integer :: ii
+
+    call check_data_entry(entry, error)
+    if (allocated(error)) return
+
+    if (.not.is_dir(entry)) then
+      call self%install(entry, data_destination(self, package_name, entry), error)
+      return
+    end if
+
+    call list_files(entry, files, recurse=.true.)
+    do ii = 1, size(files)
+      if (is_dir(files(ii)%s)) cycle
+      call self%install(files(ii)%s, data_destination(self, package_name, files(ii)%s), error)
+      if (allocated(error)) return
+    end do
+
+  end subroutine install_data
+
+  !> Directory inside the prefix that receives the data file at `path`
+  function data_destination(self, package_name, path) result(destination)
+    !> Instance of the installer
+    class(installer_t), intent(in) :: self
+    !> Name of the package the data belongs to
+    character(len=*), intent(in) :: package_name
+    !> Path of the data file, relative to the package root
+    character(len=*), intent(in) :: path
+    character(len=:), allocatable :: destination
+
+    character(len=:), allocatable :: dir
+
+    dir = parent_dir(path)
+    if (len(dir) == 0) then
+      destination = join_path(self%datadir, package_name)
+    else
+      destination = join_path(self%datadir, package_name, dir)
+    end if
+
+  end function data_destination
+
+  !> Check that a data entry of the install table is a path inside the package
+  !> that exists
+  subroutine check_data_entry(entry, error)
+    !> Path of the data file or directory, relative to the package root
+    character(len=*), intent(in) :: entry
+    !> Error handling
+    type(error_t), allocatable, intent(out) :: error
+
+    character(len=:), allocatable :: path
+    integer :: ii
+
+    if (len_trim(entry) == 0) then
+      call fatal_error(error, "Empty entry in the 'data' list of the install table")
+      return
+    end if
+
+    ! Compare with '/' only, and pad so that a leading or trailing '..' is found
+    path = '/'//entry//'/'
+    do ii = 1, len(path)
+      if (path(ii:ii) == '\') path(ii:ii) = '/'
+    end do
+
+    if (is_absolute_path(entry, is_unix=.true.) .or. is_absolute_path(entry, is_unix=.false.) &
+        .or. entry(1:1) == '\' .or. index(path, '/../') > 0) then
+      call fatal_error(error, "Data entry '"//entry//"' must be a path inside the package")
+      return
+    end if
+
+    if (.not.exists(entry) .and. .not.is_dir(entry)) then
+      call fatal_error(error, "Data entry '"//entry//"' listed in the install table does not exist")
+      return
+    end if
+
+  end subroutine check_data_entry
 
   !> Install a generic file into a subdirectory in the installation prefix
   subroutine install(self, source, destination, error)

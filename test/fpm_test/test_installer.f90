@@ -5,9 +5,10 @@
 module test_installer
     use testsuite, only : new_unittest, unittest_t, error_t, test_failed, &
         & check_string
-    use fpm_environment, only : OS_WINDOWS, OS_LINUX
-    use fpm_filesystem, only : join_path
+    use fpm_environment, only : OS_WINDOWS, OS_LINUX, os_is_unix
+    use fpm_filesystem, only : join_path, mkdir, os_delete_dir
     use fpm_installer
+    use fpm_strings, only : string_t, operator(.in.)
     use fpm_targets, only: build_target_ptr, add_target, FPM_TARGET_ARCHIVE, &
         FPM_TARGET_SHARED
     implicit none
@@ -23,6 +24,17 @@ module test_installer
         procedure :: make_dir
         procedure :: run
     end type mock_installer_t
+
+    !> Installer that records its commands instead of running them
+    type, extends(installer_t) :: recording_installer_t
+        type(string_t), allocatable :: runs(:)
+    contains
+        procedure :: make_dir => recording_make_dir
+        procedure :: run => recording_run
+    end type recording_installer_t
+
+    !> Scratch directory for the data tests, relative to the working directory
+    character(len=*), parameter :: data_root = "fpm_test_install_data"
 
 contains
 
@@ -41,7 +53,12 @@ contains
             & new_unittest("install-exe-win", test_install_exe_win), &
             & new_unittest("install-test-unix", test_install_tests_unix), &
             & new_unittest("install-test-win", test_install_tests_win), &
-            & new_unittest("install-shared-lib-unix", test_install_shared_library_unix)]
+            & new_unittest("install-shared-lib-unix", test_install_shared_library_unix), &
+            & new_unittest("install-data-file", test_install_data_file), &
+            & new_unittest("install-data-dir", test_install_data_dir), &
+            & new_unittest("install-data-datadir", test_install_data_datadir), &
+            & new_unittest("install-data-missing", test_install_data_missing, should_fail=.true.), &
+            & new_unittest("install-data-entry-checks", test_install_data_entry_checks)]
 
     end subroutine collect_installer
 
@@ -222,6 +239,214 @@ contains
         deallocate(targets(1)%ptr)
 
     end subroutine test_install_shared_library_unix
+
+    !> Create `data_root` with a file at its top and one in a subdirectory
+    subroutine make_data_tree()
+        integer :: unit
+
+        call mkdir(join_path(data_root, "sub"), echo=.false.)
+        open(newunit=unit, file=join_path(data_root, "top.dat"), status="replace")
+        write(unit, '(a)') "top"
+        close(unit)
+        open(newunit=unit, file=join_path(data_root, "sub", "nested.dat"), status="replace")
+        write(unit, '(a)') "nested"
+        close(unit)
+
+    end subroutine make_data_tree
+
+    !> Copy command the installer runs for `source` into `destination`
+    function data_command(rec, source, destination) result(command)
+        type(recording_installer_t), intent(inout) :: rec
+        character(len=*), intent(in) :: source, destination
+        character(len=:), allocatable :: command
+
+        command = 'mock "'//source//'" "'//rec%install_destination(destination)//'"'
+
+    end function data_command
+
+    !> A data file keeps its path relative to the package root
+    subroutine test_install_data_file(error)
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(recording_installer_t) :: rec
+        type(installer_t) :: installer
+        character(len=:), allocatable :: source
+
+        call make_data_tree()
+        source = join_path(data_root, "top.dat")
+
+        call new_installer(installer, prefix="PREFIX", verbosity=0, copy="mock")
+        rec%installer_t = installer
+        allocate(rec%runs(0))
+
+        call rec%install_data("pkg", source, error)
+        call os_delete_dir(os_is_unix(), data_root, echo=.false.)
+        if (allocated(error)) return
+
+        if (size(rec%runs) /= 1) then
+            call test_failed(error, "Expected one copy command for a data file")
+            return
+        end if
+        call check_string(error, rec%runs(1)%s, &
+            data_command(rec, source, join_path("share", "pkg", data_root)), "run")
+
+    end subroutine test_install_data_file
+
+    !> A data directory is installed file by file, subdirectories included
+    subroutine test_install_data_dir(error)
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(recording_installer_t) :: rec
+        type(installer_t) :: installer
+        type(string_t) :: expected(2)
+        integer :: ii
+
+        call make_data_tree()
+
+        call new_installer(installer, prefix="PREFIX", verbosity=0, copy="mock")
+        rec%installer_t = installer
+        allocate(rec%runs(0))
+
+        call rec%install_data("pkg", data_root, error)
+        call os_delete_dir(os_is_unix(), data_root, echo=.false.)
+        if (allocated(error)) return
+
+        expected(1)%s = data_command(rec, join_path(data_root, "top.dat"), &
+            join_path("share", "pkg", data_root))
+        expected(2)%s = data_command(rec, join_path(data_root, "sub", "nested.dat"), &
+            join_path("share", "pkg", join_path(data_root, "sub")))
+
+        if (size(rec%runs) /= size(expected)) then
+            call test_failed(error, "Expected one copy command per file in the data directory")
+            return
+        end if
+        do ii = 1, size(expected)
+            if (.not.(expected(ii)%s .in. rec%runs)) then
+                call test_failed(error, "Missing copy command: "//expected(ii)%s)
+                return
+            end if
+        end do
+
+    end subroutine test_install_data_dir
+
+    !> The data directory can be changed, as with `--datadir`
+    subroutine test_install_data_datadir(error)
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(recording_installer_t) :: rec
+        type(installer_t) :: installer
+        character(len=:), allocatable :: source
+
+        call make_data_tree()
+        source = join_path(data_root, "top.dat")
+
+        call new_installer(installer, prefix="PREFIX", verbosity=0, copy="mock", datadir="data")
+        rec%installer_t = installer
+        allocate(rec%runs(0))
+
+        call rec%install_data("pkg", source, error)
+        call os_delete_dir(os_is_unix(), data_root, echo=.false.)
+        if (allocated(error)) return
+
+        if (size(rec%runs) /= 1) then
+            call test_failed(error, "Expected one copy command for a data file")
+            return
+        end if
+        call check_string(error, rec%runs(1)%s, &
+            data_command(rec, source, join_path("data", "pkg", data_root)), "run")
+
+    end subroutine test_install_data_datadir
+
+    !> A data entry that does not exist is an error
+    subroutine test_install_data_missing(error)
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(recording_installer_t) :: rec
+        type(installer_t) :: installer
+
+        call new_installer(installer, prefix="PREFIX", verbosity=0, copy="mock")
+        rec%installer_t = installer
+        allocate(rec%runs(0))
+
+        call rec%install_data("pkg", join_path(data_root, "missing.dat"), error)
+
+    end subroutine test_install_data_missing
+
+    !> Data entries must be paths inside the package
+    subroutine test_install_data_entry_checks(error)
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(error_t), allocatable :: entry_error
+        character(len=*), parameter :: rejected(*) = [character(len=16) :: &
+            "/abs/data", "C:\abs\data", "\abs\data", "..", "../data", "data/../../x", "data\..\..\x"]
+        integer :: ii
+
+        call make_data_tree()
+
+        call check_data_entry(data_root, entry_error)
+        if (allocated(entry_error)) then
+            call os_delete_dir(os_is_unix(), data_root, echo=.false.)
+            call test_failed(error, "An existing directory should be accepted: "//entry_error%message)
+            return
+        end if
+
+        call check_data_entry(join_path(data_root, "sub", "nested.dat"), entry_error)
+        call os_delete_dir(os_is_unix(), data_root, echo=.false.)
+        if (allocated(entry_error)) then
+            call test_failed(error, "An existing file should be accepted: "//entry_error%message)
+            return
+        end if
+
+        call check_data_entry("", entry_error)
+        if (.not.allocated(entry_error)) then
+            call test_failed(error, "An empty data entry should be rejected")
+            return
+        end if
+
+        ! Check the message too: these paths do not exist either
+        do ii = 1, size(rejected)
+            call check_data_entry(trim(rejected(ii)), entry_error)
+            if (.not.allocated(entry_error)) then
+                call test_failed(error, "Data entry should be rejected: '"//trim(rejected(ii))//"'")
+                return
+            end if
+            if (index(entry_error%message, "inside the package") == 0) then
+                call test_failed(error, "Data entry '"//trim(rejected(ii))// &
+                    "' should be rejected as outside the package: "//entry_error%message)
+                return
+            end if
+        end do
+
+    end subroutine test_install_data_entry_checks
+
+    !> Record nothing for directories: the data tests check the copy commands
+    subroutine recording_make_dir(self, dir, error)
+        !> Instance of the installer
+        class(recording_installer_t), intent(inout) :: self
+        !> Directory to be created
+        character(len=*), intent(in) :: dir
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+    end subroutine recording_make_dir
+
+    !> Record an installation command instead of running it
+    subroutine recording_run(self, command, error)
+        !> Instance of the installer
+        class(recording_installer_t), intent(inout) :: self
+        !> Command to be launched
+        character(len=*), intent(in) :: command
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        self%runs = [self%runs, string_t(command)]
+
+    end subroutine recording_run
 
 
     !> Create a new directory in the prefix
