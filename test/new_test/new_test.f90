@@ -167,6 +167,20 @@ character(len=:),allocatable  :: rm_command
       tally = [tally, .false.]
    end if
 
+   ! A space in the path must reach fpm new's shell commands as one argument.
+   ! Unquoted, "git init" failed, and on Windows "mkdir" also created a decoy directory
+   write(*,'(a)') ' <INFO> Testing fpm new with a space in the path...'
+   call execute_command_line(path//' new "'//scr//'spaced dir/SP" --test', &
+                             exitstat=estat, cmdstat=cstat, cmdmsg=message)
+   if (estat == 0 .and. exists(join_path(scr//'spaced dir', 'SP', 'fpm.toml')) &
+       .and. is_dir(join_path(scr//'spaced dir', 'SP', 'test')) &
+       .and. .not. is_dir(scr//'spaced')) then
+      tally = [tally, .true.]
+   else
+      write(*,'(a,i0)') ' ERROR: fpm new with a space in the path failed with exit status ', estat
+      tally = [tally, .false.]
+   end if
+
    ! clean up scratch files; might want an option to leave them for inspection
    select case (get_os_type())
    case (OS_UNKNOWN, OS_LINUX, OS_MACOS, OS_CYGWIN, OS_SOLARIS, OS_FREEBSD, OS_OPENBSD)
@@ -177,6 +191,8 @@ character(len=:),allocatable  :: rm_command
          call execute_command_line('rmdir /s /q fpm_scratch_'//trim(shortdirs(i)),exitstat=estat,&
             cmdstat=cstat,cmdmsg=message)
       end do
+      call execute_command_line('rmdir /s /q "'//scr//'spaced dir"',exitstat=estat,&
+         cmdstat=cstat,cmdmsg=message)
       rm_command = 'rmdir /s /q name-with-hyphens'
    end select
    call execute_command_line(rm_command, exitstat=estat,cmdstat=cstat,cmdmsg=message)
