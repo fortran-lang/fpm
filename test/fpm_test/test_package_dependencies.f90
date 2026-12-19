@@ -3,8 +3,9 @@ module test_package_dependencies
   use fpm_filesystem, only: get_temp_filename
   use testsuite, only: new_unittest, unittest_t, error_t, test_failed
   use fpm_filesystem, only: is_dir, join_path, filewrite, mkdir, os_delete_dir, &
-      exists, unix_path
-  use fpm_environment, only: os_is_unix
+      exists, unix_path, delete_file
+  use fpm_git, only: git_revision
+  use fpm_environment, only: os_is_unix, get_env, set_env
   use fpm_os, only: get_current_directory, get_absolute_path, change_directory
   use fpm_command_line, only: fpm_update_settings
   use fpm_cmd_update, only: cmd_update
@@ -57,6 +58,7 @@ contains
         & new_unittest("add-dependencies", test_add_dependencies), &
         & new_unittest("absolute-path-dependency", test_absolute_path_dependency), &
         & new_unittest("update-dependencies", test_update_dependencies), &
+        & new_unittest("update-without-cache", test_update_without_cache), &
         & new_unittest("fetch-only-test-project", &
                        test_fetch_only_test_project), &
         & new_unittest("metapackage-override", test_metapackage_override), &
@@ -645,6 +647,217 @@ contains
     end if
 
   end subroutine test_update_dependencies
+
+
+  subroutine test_update_without_cache(error)
+    type(error_t), allocatable, intent(out) :: error
+
+    type(fpm_update_settings) :: settings
+    type(error_t), allocatable :: cleanup_error
+    type(dependency_tree_t) :: cached, resolved
+    type(package_config_t) :: package
+    character(:), allocatable :: work_dir, repo_dir, old_dir, git_prefix
+    character(:), allocatable :: first, second, actual, checkout_dir, repo_url
+    character(:), allocatable :: old_build_dir
+    integer :: stat, command_stat, phase, id
+    logical :: changed_directory
+
+    changed_directory = .false.
+    call get_current_directory(old_dir, error)
+    if (allocated(error)) return
+    work_dir = get_temp_filename()
+    repo_dir = join_path(work_dir, "dep")
+    call mkdir(repo_dir)
+    call mkdir(join_path(repo_dir, "src"))
+    call mkdir(join_path(work_dir, "consumer", "src"))
+    git_prefix = 'git -C "'//repo_dir//'" '
+    call filewrite(join_path(repo_dir, "fpm.toml"), ['name = "dep"'])
+    call filewrite(join_path(repo_dir, "src", "dep.f90"), &
+        [character(len=80) :: 'module dep', 'integer, parameter :: value = 7', 'end module'])
+    call execute_command_line(git_prefix//'-c init.defaultBranch=main init -q', &
+                              exitstat=stat, cmdstat=command_stat)
+    if (stat /= 0 .or. command_stat /= 0) then
+      call test_failed(error, "Could not initialize local Git dependency")
+      goto 900
+    end if
+    do phase = 1, 2
+      if (phase == 2) call delete_file(join_path(repo_dir, "src", "dep.f90"))
+      if (phase == 2) call filewrite(join_path(repo_dir, "src", "dep.f90"), &
+          [character(len=80) :: 'module dep', 'integer, parameter :: value = 11', 'end module'])
+      call execute_command_line(git_prefix//'add .', &
+                                exitstat=stat, cmdstat=command_stat)
+      if (stat /= 0 .or. command_stat /= 0) then
+        call test_failed(error, "Could not stage local Git dependency")
+        goto 900
+      end if
+      call execute_command_line(git_prefix// &
+          '-c user.email=fpm-test@example.invalid -c user.name=fpm-test commit --no-gpg-sign -qm fixture', &
+                                exitstat=stat, cmdstat=command_stat)
+      if (stat /= 0 .or. command_stat /= 0) then
+        call test_failed(error, "Could not commit local Git dependency")
+        goto 900
+      end if
+      call git_revision(repo_dir, actual, error)
+      if (allocated(error)) goto 900
+      if (phase == 1) first = actual
+      if (phase == 2) second = actual
+    end do
+    call execute_command_line(git_prefix//'branch next', exitstat=stat, cmdstat=command_stat)
+    if (command_stat /= 0 .or. stat /= 0) then
+      call test_failed(error, "Could not create local Git branch")
+      goto 900
+    end if
+    call filewrite(join_path(work_dir, "consumer", "src", "consumer.f90"), &
+        [character(len=80) :: 'module consumer', 'end module'])
+    call change_directory(join_path(work_dir, "consumer"), error)
+    if (allocated(error)) goto 900
+    changed_directory = .true.
+    old_build_dir = get_env("FPM_BUILD_DIR")
+    if (len(old_build_dir) > 0) then
+      if (.not. set_env("FPM_BUILD_DIR", "build")) then
+        call test_failed(error, "Could not set the test build directory")
+        goto 900
+      end if
+    end if
+    checkout_dir = join_path("build", "dependencies", "dep")
+    repo_url = unix_path(repo_dir)
+    settings%fetch_only = .false.
+    settings%clean = .false.
+    settings%verbose = .false.
+    settings%name = [character(len=3) :: 'dep']
+    settings%dump = ""
+
+    call check_update("initial checkout", first, first)
+    if (allocated(error)) goto 900
+    call delete_file(join_path("build", "cache.toml"))
+    call check_update("uncached update", second, second)
+    if (allocated(error)) goto 900
+    call check_update("repeat update", second, second)
+    if (allocated(error)) goto 900
+    settings%clean = .true.
+    call check_update("clean update", second, second)
+    if (allocated(error)) goto 900
+    settings%clean = .false.
+    call check_update("cached revision change", first, first)
+    if (allocated(error)) goto 900
+
+    ! The cache and manifest agree, but the checkout is still at the first commit.
+    cached%dep(id)%git%object = second
+    cached%dep(id)%revision = second
+    call cached%dump_cache(join_path("build", "cache.toml"), error)
+    if (allocated(error)) goto 900
+    call check_update("stale checkout", second, second)
+    if (allocated(error)) goto 900
+
+    cached%dep(id)%git%object = first
+    call cached%dump_cache(join_path("build", "cache.toml"), error)
+    if (allocated(error)) goto 900
+    call check_update("legacy mismatched cache", first, first)
+    if (allocated(error)) goto 900
+
+    call delete_file(join_path("build", "cache.toml"))
+    settings%fetch_only = .true.
+    call check_update("fetch-only without cache", second, first)
+    if (allocated(error)) goto 900
+    settings%fetch_only = .false.
+    call check_update("build after fetch-only", second, second, whole_tree=.true.)
+    if (allocated(error)) goto 900
+
+    ! An existing checkout may be the only copy available to an offline build.
+    repo_url = unix_path(join_path(work_dir, "offline"))
+    call delete_file(join_path("build", "cache.toml"))
+    call check_update("offline pinned commit", second, second, whole_tree=.true.)
+    if (allocated(error)) goto 900
+    call delete_file(join_path("build", "cache.toml"))
+    call check_update("offline tag", first, second, whole_tree=.true., ref="tag")
+    if (allocated(error)) goto 900
+    call check_update("repeat offline tag", first, second, whole_tree=.true., ref="tag")
+    if (allocated(error)) goto 900
+    call delete_file(join_path("build", "cache.toml"))
+    call check_update("offline branch", "next", second, whole_tree=.true., ref="branch")
+    if (allocated(error)) goto 900
+
+    ! A build can reuse the old checkout, but an explicit update must follow the branch.
+    repo_url = unix_path(repo_dir)
+    call check_update("whole-tree update", first, first, whole_tree=.true.)
+    if (allocated(error)) goto 900
+    call delete_file(join_path("build", "cache.toml"))
+    call check_update("matching short revision", first(:8), first)
+    if (allocated(error)) goto 900
+    call delete_file(join_path("build", "cache.toml"))
+    call check_update("uncached branch", "next", first, whole_tree=.true., ref="branch")
+    if (allocated(error)) goto 900
+    call check_update("named branch update", "next", second, ref="branch")
+
+900 if (changed_directory) then
+      if (len(old_build_dir) > 0) then
+        if (.not. set_env("FPM_BUILD_DIR", old_build_dir)) then
+          if (.not. allocated(error)) call test_failed(error, "Could not restore the build directory")
+        end if
+      end if
+      call change_directory(old_dir, cleanup_error)
+      if (allocated(cleanup_error)) then
+        if (.not. allocated(error)) call test_failed(error, cleanup_error%message)
+        return
+      end if
+    end if
+    if (is_dir(work_dir)) call os_delete_dir(os_is_unix(), work_dir)
+
+  contains
+
+    subroutine check_update(scenario, requested, expected, whole_tree, ref)
+      character(*), intent(in) :: scenario, requested, expected
+      logical, optional, intent(in) :: whole_tree
+      character(*), optional, intent(in) :: ref
+      character(:), allocatable :: key
+      logical :: use_tree
+
+      key = "rev"
+      if (present(ref)) key = ref
+      use_tree = .false.
+      if (present(whole_tree)) use_tree = whole_tree
+
+      if (exists("fpm.toml")) call delete_file("fpm.toml")
+      call filewrite("fpm.toml", [character(len=1024) :: &
+          'name = "consumer"', '[dependencies]', &
+          'dep = { git = "'//repo_url//'", '//key//' = "'//requested//'" }'])
+
+      if (use_tree) then
+        call get_package_data(package, "fpm.toml", error)
+        if (allocated(error)) return
+        call new_dependency_tree(resolved, cache=join_path("build", "cache.toml"))
+        call resolved%add(package, error)
+        if (allocated(error)) return
+        call resolved%update(error)
+        if (allocated(error)) return
+      else
+        call cmd_update(settings)
+      end if
+      call git_revision(checkout_dir, actual, error)
+      if (allocated(error)) return
+      if (actual /= expected) then
+        call test_failed(error, "Unexpected Git revision: "//scenario)
+        return
+      end if
+      call new_dependency_tree(cached)
+      call cached%load_cache(join_path("build", "cache.toml"), error)
+      if (allocated(error)) return
+      id = cached%find("dep")
+      if (id <= 0) then
+        call test_failed(error, "Updated dependency is missing from cache")
+        return
+      end if
+      if (.not. allocated(cached%dep(id)%revision)) then
+        call test_failed(error, "Missing cached revision: "//scenario)
+        return
+      end if
+      if (cached%dep(id)%revision /= actual) then
+        call test_failed(error, "Cache does not record the updated Git revision")
+        return
+      end if
+    end subroutine check_update
+
+  end subroutine test_update_without_cache
 
 
   subroutine test_fetch_only_test_project(error)
