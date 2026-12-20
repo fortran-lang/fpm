@@ -732,8 +732,7 @@ function get_temp_filename() result(tempfile)
     use iso_c_binding, only: c_ptr, C_NULL_PTR, c_f_pointer, c_char, C_NULL_CHAR
     integer, parameter :: MAX_FILENAME_LENGTH = 32768
     character(:), allocatable :: tempfile
-    character(kind=c_char), parameter :: temp_prefix(5) = &
-    [character(kind=c_char) :: 'f', 'p', 'm', '-', C_NULL_CHAR]
+    character(kind=c_char,len=*), parameter :: temp_prefix = 'fpm-'//C_NULL_CHAR
     type(c_ptr) :: c_tempfile_ptr
     character(len=1), pointer :: c_tempfile(:)
 
@@ -753,7 +752,7 @@ function get_temp_filename() result(tempfile)
 
     end interface
 
-    c_tempfile_ptr = c_tempnam(C_NULL_PTR, temp_prefix)
+    c_tempfile_ptr = c_tempnam(C_NULL_PTR, transfer(temp_prefix,[character(kind=c_char)::],len(temp_prefix)))
     call c_f_pointer(c_tempfile_ptr,c_tempfile,[MAX_FILENAME_LENGTH])
 
     tempfile = f_string(c_tempfile)
