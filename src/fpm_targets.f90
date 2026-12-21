@@ -1001,13 +1001,26 @@ subroutine prune_build_targets(targets, root_package, prune_unused_objects)
         end associate
     end do
 
+    ! Remove library files whose objects were all pruned above
+    do i=1,size(targets)
+        associate(target=>targets(i)%ptr)
+            if (any(target%target_type == [FPM_TARGET_ARCHIVE,FPM_TARGET_SHARED]) .and. &
+                size(target%dependencies) > 0) then
+                if (all([(target%dependencies(j)%ptr%skip, j=1,size(target%dependencies))])) then
+                    exclude_target(i) = .true.
+                    target%skip = .true.
+                end if
+            end if
+        end associate
+    end do
+
     targets = pack(targets,.not.exclude_target)
 
     ! Remove unused targets from library dependency list
     do j=1,size(targets)
         associate(archive=>targets(j)%ptr)
             
-            if (any(archive%target_type==[FPM_TARGET_ARCHIVE,FPM_TARGET_OBJECT])) then 
+            if (any(archive%target_type==[FPM_TARGET_ARCHIVE,FPM_TARGET_OBJECT,FPM_TARGET_EXECUTABLE])) then
 
                 allocate(exclude_from_archive(size(archive%dependencies)),source=.false.)
 

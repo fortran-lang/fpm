@@ -58,6 +58,8 @@ contains
                             test_tree_shake_module, should_fail=.false.), &
             & new_unittest("tree-shake-subprogram-with-module", &
                             test_tree_shake_subprogram_with_module, should_fail=.false.), &
+            & new_unittest("tree-shake-all-library-modules", &
+                            test_tree_shake_all_library_modules, should_fail=.false.), &
             & new_unittest("valid-enforced-module-names", &
                             check_valid_enforced_module_names, should_fail=.false.), &
             & new_unittest("valid-enforced-module-names-dashed", &
@@ -637,6 +639,52 @@ contains
         if (allocated(error)) return
 
     end subroutine test_tree_shake_module
+
+
+    !> Check that the library archive is dropped when every library module is pruned
+    subroutine test_tree_shake_all_library_modules(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(fpm_model_t) :: model
+        type(build_target_ptr), allocatable :: targets(:)
+
+        allocate(model%external_modules(0))
+        allocate(model%packages(1))
+        allocate(model%packages(1)%sources(2))
+
+        model%package_name = "test_tree_shake_all_library_modules"
+        model%build_prefix = ""
+        model%packages(1)%name = "package1"
+
+        model%packages(1)%sources(1) = new_test_source(FPM_UNIT_MODULE,file_name="src/my_mod_1.f90", &
+                                    scope = FPM_SCOPE_LIB, &
+                                    provides=[string_t('my_mod_1')])  ! unused module
+
+        model%packages(1)%sources(2) = new_test_source(FPM_UNIT_PROGRAM,file_name="app/my_program.f90", &
+                                    scope=FPM_SCOPE_APP)
+
+        call targets_from_sources(targets,model,prune=.true.,error=error)
+        if (allocated(error)) return
+
+        if (size(targets) /= 2) then
+            call test_failed(error,'Incorrect number of targets - expecting two')
+            return
+        end if
+
+        call check_target(targets(1)%ptr,type=FPM_TARGET_OBJECT,n_depends=0, &
+                            source=model%packages(1)%sources(2),error=error)
+
+        if (allocated(error)) return
+
+        call check_target(targets(2)%ptr,type=FPM_TARGET_EXECUTABLE,n_depends=1, &
+                            deps=[targets(1)], &
+                            links=[targets(1)], error=error)
+
+        if (allocated(error)) return
+
+    end subroutine test_tree_shake_all_library_modules
 
 
     !> Check tree-shaking of modules used via a subprogram source
