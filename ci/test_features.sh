@@ -411,4 +411,38 @@ echo "Bouncing between profiles preserves per-profile output"
 rm -rf build output.txt
 popd
 
+echo "=== Testing features_library_type package ==="
+
+# A profile chooses the library type of a package whose library fpm finds in src/,
+# as gtk-fortran does: https://fortran-lang.discourse.group/t/11382
+pushd "features_library_type"
+lib=libfeatures_library_type
+shared_libs() { find build \( -name "$lib.so" -o -name "$lib.dylib" -o -name "$lib.dll" \); }
+static_libs() { find build -name "$lib.a"; }
+
+echo "Test: --profile shared-library builds a shared library only"
+rm -rf build
+"$fpm" build --profile shared-library
+test -n "$(shared_libs)" || { echo "ERROR: no shared library with --profile shared-library"; exit 1; }
+test -z "$(static_libs)" || { echo "ERROR: static library built with --profile shared-library"; exit 1; }
+echo "Shared library profile works"
+
+echo "Test: --profile static-library builds a static library only"
+rm -rf build
+"$fpm" build --profile static-library
+test -n "$(static_libs)" || { echo "ERROR: no static library with --profile static-library"; exit 1; }
+test -z "$(shared_libs)" || { echo "ERROR: shared library built with --profile static-library"; exit 1; }
+echo "Static library profile works"
+
+echo "Test: no profile keeps the default archive"
+rm -rf build
+"$fpm" build
+test -n "$(static_libs)" || { echo "ERROR: no archive without a profile"; exit 1; }
+test -z "$(shared_libs)" || { echo "ERROR: shared library built without a profile"; exit 1; }
+echo "Default library type works"
+
+# Cleanup
+rm -rf build
+popd
+
 echo "All FPM features tests passed!"

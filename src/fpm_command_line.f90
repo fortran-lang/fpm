@@ -51,6 +51,7 @@ public :: fpm_cmd_settings, &
           fpm_update_settings, &
           fpm_clean_settings, &
           fpm_publish_settings, &
+          fpm_find_settings, &
           get_command_line_settings, &
           get_fpm_env
 
@@ -147,6 +148,13 @@ type, extends(fpm_build_settings) :: fpm_publish_settings
     character(len=:), allocatable :: token
 end type
 
+type, extends(fpm_cmd_settings) :: fpm_find_settings
+    character(len=:), allocatable :: search_term
+    logical :: search_name    = .false.
+    logical :: search_url     = .false.
+    logical :: case_sensitive = .false.
+end type
+
 character(len=:),allocatable :: name
 character(len=:),allocatable :: os_type
 character(len=ibug),allocatable :: names(:)
@@ -157,10 +165,10 @@ character(len=:), allocatable :: help_new(:), help_fpm(:), help_run(:), &
                  & help_test(:), help_build(:), help_usage(:), help_runner(:), &
                  & help_text(:), help_install(:), help_help(:), help_update(:), &
                  & help_list(:), help_list_dash(:), help_list_nodash(:), &
-                 & help_clean(:), help_publish(:)
+                 & help_clean(:), help_publish(:), help_find(:)
 character(len=20),parameter :: manual(*)=[ character(len=20) ::&
 &  ' ',     'fpm',    'new',     'build',  'run',    'clean',  &
-&  'test',  'runner', 'install', 'update', 'list',   'help',   'version', 'publish' ]
+&  'test',  'runner', 'install', 'update', 'list',   'help',   'version', 'publish', 'find' ]
 
 character(len=:), allocatable :: val_runner,val_runner_args,val_dump
 
@@ -547,6 +555,8 @@ contains
                    help_text=[character(len=widest) :: help_text, help_clean]
                 case('publish')
                    help_text=[character(len=widest) :: help_text, help_publish]
+                case('find')
+                   help_text=[character(len=widest) :: help_text, help_find]
                 case default
                    help_text=[character(len=widest) :: help_text, &
                    & '<ERROR> unknown help topic "'//trim(unnamed(i))//'"']
@@ -692,6 +702,7 @@ contains
             &   ' --registry-cache'   // &
             &   ' --skip'             // &
             &   ' --all'              // &
+            &   ' --yes:y F'          // &
             &   ' --test'             // &
             &   ' --apps'             // &
             &   ' --examples'         // &
@@ -727,7 +738,8 @@ contains
 
                     call build_settings(cln, config_file=config_file)
 
-                    cln%clean_skip     = skip
+                    ! --yes answers the default prompt, which deletes what --skip deletes
+                    cln%clean_skip     = skip .or. lget('yes')
                     cln%registry_cache = lget('registry-cache')
                     cln%clean_all      = clean_all
                     cln%clean_test     = clean_test
@@ -768,6 +780,19 @@ contains
                 pub%is_dry_run           = lget('dry-run')
                 pub%token                = token_s
 
+            end select
+
+        case('find')
+            call set_args(common_args // ' --name:n F --url:u F --case:c F', help_find, version_text)
+            if (size(unnamed) < 2) call fpm_stop(1, 'fpm find requires a search term')
+            allocate(fpm_find_settings :: cmd_settings)
+            select type (s => cmd_settings)
+            type is (fpm_find_settings)
+                s%search_term    = trim(unnamed(2))
+                s%search_name    = lget('name')
+                s%search_url     = lget('url')
+                s%case_sensitive = lget('case')
+                s%verbose        = lget('verbose')
             end select
 
         case default
@@ -881,6 +906,7 @@ contains
    '  install   Install project                                             ', &
    '  clean     Delete the build                                            ', &
    '  publish   Publish package to the registry                             ', &
+   '  find      Search the fortran-lang package index                       ', &
    '                                                                        ', &
    ' Enter "fpm --list" for a brief list of subcommand options. Enter       ', &
    ' "fpm --help" or "fpm SUBCOMMAND --help" for detailed descriptions.     ', &
@@ -903,10 +929,11 @@ contains
    '      [-- ARGS]                                                                 ', &    
    ' install [--profile PROF] [--flag FFLAGS] [--no-rebuild] [--prefix PATH]        ', &
    '         [--config-file PATH] [--registry-cache] [options]                      ', &
-   ' clean [--skip|--all] [--test] [--apps] [--examples] [--config-file PATH]       ', &
+   ' clean [--skip|--all] [-y] [--test] [--apps] [--examples] [--config-file PATH]  ', &
    '       [--registry-cache]                                                      ', &
    ' publish [--token TOKEN] [--show-package-version] [--show-upload-data]          ', &
    '         [--dry-run] [--verbose] [--config-file PATH]                           ', &
+   ' find TERM [--name|-n] [--url|-u] [--case|-c]                                  ', &
    ' ']
     help_usage=[character(len=80) :: &
     '' ]
@@ -1016,6 +1043,7 @@ contains
     '  + clean    Delete directories in the "build/" directory, except      ', &
     '             dependencies. Use --test/--apps/--examples for selective. ', &
     '  + publish  Publish package to the registry.                          ', &
+    '  + find     Search the fortran-lang package index for packages.       ', &
     '                                                                       ', &
     '  Their syntax is                                                      ', &
     '                                                                                ', &
@@ -1035,10 +1063,11 @@ contains
     '    list [--list]                                                               ', &
     '    install [--profile PROF] [--flag FFLAGS] [--no-rebuild] [--prefix PATH]     ', &
     '            [options] [--config-file PATH] [--registry-cache]                    ', &
-    '    clean [--skip|--all] [--test] [--apps] [--examples] [--config-file PATH]     ', &
-    '          [--registry-cache]                                                    ', &
+    '    clean [--skip|--all] [-y] [--test] [--apps] [--examples]                    ', &
+    '          [--config-file PATH] [--registry-cache]                               ', &
     '    publish [--token TOKEN] [--show-package-version] [--show-upload-data]       ', &
     '            [--dry-run] [--verbose] [--config-file PATH]                        ', &
+    '    find TERM [--name|-n] [--url|-u] [--case|-c]                                ', &
     '                                                                                ', &
     'SUBCOMMAND OPTIONS                                                              ', &
     ' -C, --directory PATH', &
@@ -1056,6 +1085,8 @@ contains
     '  --all      Delete directories in the build/ directory without        ', &
     '             prompting, including dependencies. Cannot be used together', &
     '             with --skip.                                              ', &
+    '  -y, --yes  Answer yes to the confirmation prompt of the clean        ', &
+    '             subcommand. Dependencies are kept.                        ', &
     '  --registry-cache  Delete registry cache.                             ', &
     '                                                                       ', &
     'VALID FOR ALL SUBCOMMANDS                                              ', &
@@ -1535,7 +1566,7 @@ contains
     ' clean(1) - delete the build', &
     '', &
     'SYNOPSIS', &
-    ' fpm clean [--skip|--all]', &
+    ' fpm clean [--skip|--all] [-y|--yes]', &
     ' fpm clean [--test] [--apps] [--examples]', &
     '', &
     'DESCRIPTION', &
@@ -1547,6 +1578,7 @@ contains
     'OPTIONS', &
     ' --skip              Delete the build without prompting but skip dependencies.', &
     ' --all               Delete the build without prompting including dependencies.', &
+    ' -y, --yes           Answer yes to the confirmation prompt.', &
     ' --test              Delete only test executables.', &
     ' --apps              Delete only application executables.', &
     ' --examples          Delete only example executables.', &
@@ -1600,6 +1632,43 @@ contains
     ' fpm publish --show-upload-data        # show upload data without publishing', &
     ' fpm publish --token TOKEN --dry-run   # perform dry run without publishing', &
     ' fpm publish --token TOKEN             # upload package to the registry', &
+    '' ]
+    help_find=[character(len=80) :: &
+    'NAME                                                                   ', &
+    ' find(1) - search the fortran-lang package index                       ', &
+    '                                                                       ', &
+    'SYNOPSIS                                                               ', &
+    ' fpm find TERM [--name|-n] [--url|-u] [--case|-c]                     ', &
+    '                                                                       ', &
+    ' fpm find --help|--version                                             ', &
+    '                                                                       ', &
+    'DESCRIPTION                                                            ', &
+    ' Searches the fortran-lang package index, the list shown at            ', &
+    ' https://fortran-lang.org/packages, for packages whose entries contain  ', &
+    ' TERM as a substring.                                                  ', &
+    '                                                                       ', &
+    ' The index is cached in the fpm data directory and downloaded again    ', &
+    ' only when the cached copy is more than 24 hours old. If that download ', &
+    ' fails, the cached copy is searched and a warning says it may be out   ', &
+    ' of date.                                                              ', &
+    '                                                                       ', &
+    'OPTIONS                                                                ', &
+    ' TERM         Search string (required).                                ', &
+    ' --name, -n   Restrict search to package names (and URLs if --url     ', &
+    '              is also given).                                          ', &
+    ' --url, -u    Restrict search to package URLs (and names if --name    ', &
+    '              is also given).                                          ', &
+    ' --case, -c   Case-sensitive matching (default: case-insensitive).     ', &
+    ' --help        Print this help and exit.                               ', &
+    ' --version     Print program version information and exit.             ', &
+    '                                                                       ', &
+    'EXAMPLES                                                               ', &
+    '                                                                       ', &
+    ' fpm find json              # search all fields for "json"             ', &
+    ' fpm find --name stdlib     # search package names only                ', &
+    ' fpm find --url berkeleylab # search URLs only                         ', &
+    ' fpm find --case OpenMP     # case-sensitive search                    ', &
+    ' fpm find --name --url hdf  # search names and URLs                   ', &
     '' ]
      end subroutine set_help
 

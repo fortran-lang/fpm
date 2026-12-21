@@ -10,7 +10,7 @@
 !>```
 module fpm_manifest_library
     use fpm_error, only : error_t, syntax_error, fatal_error
-    use fpm_strings, only: string_t, string_cat, operator(==)
+    use fpm_strings, only: string_t, string_cat, operator(==), add_strings
     use tomlf, only : toml_table, toml_key, toml_stat
     use fpm_toml, only : get_value, get_list, serializable_t, set_value, &
                           set_list, set_string, get_value, has_list
@@ -49,6 +49,9 @@ module fpm_manifest_library
         procedure, non_overridable :: monolithic
         procedure, non_overridable :: shared
         procedure, non_overridable :: static
+
+        !> Take the keys that another library configuration sets
+        procedure :: override_with
 
     end type library_config_t
 
@@ -122,7 +125,7 @@ contains
 
 
     !> Construct a new library configuration from a TOML data structure
-    subroutine new_library(self, table, error)
+    subroutine new_library(self, table, error, defaults)
 
         !> Instance of the library configuration
         type(library_config_t), intent(out) :: self
@@ -132,9 +135,17 @@ contains
 
         !> Error handling
         type(error_t), allocatable, intent(out) :: error
-        
+
+        !> Fill in defaults for the keys the table leaves out (default: true).
+        !> A feature's library table has none, so that it overrides only the keys it sets.
+        logical, intent(in), optional :: defaults
+
         integer :: stat, i
         character(len=:), allocatable :: single_type
+        logical :: use_defaults
+
+        use_defaults = .true.
+        if (present(defaults)) use_defaults = defaults
 
         call check(table, error)
         if (allocated(error)) return
@@ -146,7 +157,8 @@ contains
 
         ! library.type can now be either a single value or a list
 
-        call get_value(table, "source-dir", self%source_dir, "src")
+        call get_value(table, "source-dir", self%source_dir)
+        if (use_defaults .and. .not.allocated(self%source_dir)) self%source_dir = "src"
         call get_value(table, "build-script", self%build_script)
 
         call get_list(table, "include-dir", self%include_dir, error)
@@ -159,25 +171,27 @@ contains
             if (allocated(error)) return
         else
             ! Single type - convert to array for consistency
-            call get_value(table, "type", single_type, "monolithic")
-            self%lib_type = [string_t(single_type)]
+            call get_value(table, "type", single_type)
+            if (allocated(single_type)) call add_strings(self%lib_type, string_t(single_type))
         end if
-        
-        if (.not.allocated(self%lib_type)) then 
+
+        if (use_defaults .and. .not.allocated(self%lib_type)) then
             self%lib_type = [string_t("monolithic")]
-        end if        
-        
+        end if
+
         ! Validate all types in the array
-        do i = 1, size(self%lib_type)
-            select case(self%lib_type(i)%s)
-            case("shared","static","monolithic")
-                ! OK
-            case default
-                call fatal_error(error,"Value of library.type cannot be '"//self%lib_type(i)%s &
-                                     //"', choose shared/static/monolithic (default)")
-                return
-            end select
-        end do
+        if (allocated(self%lib_type)) then
+            do i = 1, size(self%lib_type)
+                select case(self%lib_type(i)%s)
+                case("shared","static","monolithic")
+                    ! OK
+                case default
+                    call fatal_error(error,"Value of library.type cannot be '"//self%lib_type(i)%s &
+                                         //"', choose shared/static/monolithic (default)")
+                    return
+                end select
+            end do
+        end if
         
         ! Check that monolithic is not specified together with static or shared
         if (monolithic(self) .and. (static(self) .or. shared(self))) then
@@ -186,12 +200,29 @@ contains
         end if
         
         ! Set default value of include-dir if not found in manifest
-        if (.not.allocated(self%include_dir)) then
+        if (use_defaults .and. .not.allocated(self%include_dir)) then
             self%include_dir = [string_t("include")]
         end if
-        
+
 
     end subroutine new_library
+
+
+    !> Take the keys that another library configuration sets, such as a feature's
+    subroutine override_with(self, other)
+
+        !> Instance of the library configuration
+        class(library_config_t), intent(inout) :: self
+
+        !> Library configuration whose keys take precedence
+        class(library_config_t), intent(in) :: other
+
+        if (allocated(other%source_dir)) self%source_dir = other%source_dir
+        if (allocated(other%include_dir)) self%include_dir = other%include_dir
+        if (allocated(other%build_script)) self%build_script = other%build_script
+        if (allocated(other%lib_type)) self%lib_type = other%lib_type
+
+    end subroutine override_with
 
 
     !> Check local schema for allowed entries
@@ -257,7 +288,9 @@ contains
             write(unit, fmt) "- include directory", string_cat(self%include_dir,",")
         end if
         
-        write(unit, fmt) "- library type", string_cat(self%lib_type,",")
+        if (allocated(self%lib_type)) then
+            write(unit, fmt) "- library type", string_cat(self%lib_type,",")
+        end if
         
         if (allocated(self%build_script)) then
             write(unit, fmt) "- custom build", self%build_script

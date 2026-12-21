@@ -86,6 +86,9 @@ character(len=*),parameter           :: tests(*)= [ character(len=256) :: &
 'CMD="clean",                                                      NAME=, ARGS="",', &
 'CMD="clean --skip",                                        C_S=T, NAME=, ARGS="",', &
 'CMD="clean --all",                                         C_A=T, NAME=, ARGS="",', &
+'CMD="clean --yes",                                         C_S=T, NAME=, ARGS="",', &
+'CMD="clean -y",                                            C_S=T, NAME=, ARGS="",', &
+'CMD="clean -y --all",                                C_S=T, C_A=T, NAME=, ARGS="",', &
 'CMD="clean --test",                                        C_T=T, NAME=, ARGS="",', &
 'CMD="clean --apps",                                     C_APPS=T, NAME=, ARGS="",', &
 'CMD="clean --examples",                                    C_EX=T, NAME=, ARGS="",', &
