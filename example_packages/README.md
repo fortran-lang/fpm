@@ -24,6 +24,7 @@ the features demonstrated in each package and which versions of fpm are supporte
 | hello_world                 | App-only                                                      |            Y            |  Y  |
 | link_executable             | Link external library to a single executable                  |            N            |  Y  |
 | link_external               | Link external library                                         |            N            |  Y  |
+| link_order                  | Link static library called from the package library           |            N            |  Y  |
 | makefile_complex            | External build command (makefile); local path dependency      |            Y            |  N  |
 | preprocess_cpp              | Lib only; C preprocessing; Macro parsing                      |            N            |  Y  |
 | preprocess_cpp_c            | C App; progate macros from fpm.toml to app                    |            N            |  Y  |

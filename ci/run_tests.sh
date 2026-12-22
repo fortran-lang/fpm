@@ -218,6 +218,18 @@ if [[ "$FPM_FC" != *flang* ]]; then
    popd
 fi
 
+# Link libraries follow the objects and the package archive (#1441): GNU ld skips a
+# static library placed before the code that calls it
+pushd link_order
+rm -rf ext/build installed
+pushd ext
+"$fpm" install --prefix ../installed
+popd
+"$fpm" run --target by_flag --link-flag "-Linstalled/lib -lext"
+"$fpm" run --target by_link --link-flag "-Linstalled/lib"
+rm -rf ext/build installed
+popd
+
 pushd fortran_includes
 "$fpm" build
 popd
