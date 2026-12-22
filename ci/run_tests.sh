@@ -218,6 +218,10 @@ pushd submodules
 "$fpm" build
 popd
 
+pushd submodule_same_name
+"$fpm" run
+popd
+
 pushd app_with_submodule
 "$fpm" run --all
 popd
