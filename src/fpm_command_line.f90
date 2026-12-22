@@ -180,8 +180,8 @@ character(len=80), parameter :: help_text_build_common(*) = [character(len=80) :
     ' --profile PROF    Selects either a compilation profile ("release", "debug") or   ',&
     '                   a feature profile defined in fpm.toml. Feature profiles     ',&
     '                   group multiple features together. Cannot be used with        ',&
-    '                   --features. If --flag is not specified the "debug" flags    ',&
-    '                   default, unless set by the environment variable FPM_PROFILE.',&
+    '                   --features. If --profile is not specified, "debug" is used  ',&
+    '                   unless set by the environment variable FPM_PROFILE.         ',&
     ' --features LIST   Comma-separated list of features to enable (defined in      ',&
     '                   fpm.toml). Cannot be used with --profile.                   ',&
     '                   Example: `fpm build --features mpi,openmp,hdf5 `             ',&
@@ -258,7 +258,9 @@ character(len=80), parameter :: help_text_environment(*) = [character(len=80) ::
     '                   will be overwritten by --jobs command line option', &
     '', &
     ' FPM_PROFILE       sets the profile used when --profile is not given, e.g.', &
-    '                   "release"; ignored when --features is given', &
+    '                   "release"; ignored when --features is given. The profile', &
+    '                   must exist in the package: "debug" and "release" always do,', &
+    '                   any other name must be defined in its fpm.toml;', &
     '                   will be overwritten by --profile command line option' &
     ]
 
