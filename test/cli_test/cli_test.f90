@@ -17,9 +17,11 @@ implicit none
 ! convenient arbitrary sizes for test
 
 ! assuming no name over 15 characters to make output have shorter lines
-character(len=15),allocatable        :: name(:),act_name(:)  ; namelist/act_cli/act_name
-character(len=15),allocatable        :: features(:),act_features(:) ; namelist/act_cli/act_features
 integer,parameter                    :: max_names=10
+character(len=15),allocatable        :: name(:)
+! Fixed size: NAG 7.2 writes garbage after the names if this is an allocatable array
+character(len=15)                    :: act_name(max_names)  ; namelist/act_cli/act_name
+character(len=15),allocatable        :: features(:),act_features(:) ; namelist/act_cli/act_features
 
 character(len=:),allocatable         :: command
 character(len=:),allocatable         :: cmd
@@ -186,6 +188,8 @@ if(command_argument_count()==0)then  ! assume if called with no arguments to do 
       write(*,'(*(g0))')'START:  TEST ',i,' CMD=',trim(cmd)
       ! call this program which will crack command line and write results to scratch file _test_cli
       call execute_command_line(command//' '//trim(cmd),cmdstat=act_cstat,exitstat=act_estat)
+      ! NAG returns the raw wait status, in which a program that exits with n reads n*256
+      if(act_estat>255.and.modulo(act_estat,256)==0) act_estat=act_estat/256
       if(cstat==act_cstat.and.estat==act_estat)then
           if(estat==0.and..not.status_only)then
              open(file='_test_cli',newunit=lun,delim='quote')
@@ -274,6 +278,13 @@ else
    end block debugit
    !=============================================
    call parse()
+   ! Write the group here and not in parse(): NAG 7.2 generates invalid C for a namelist
+   ! write of a host-associated group in an internal procedure.
+   ! A long record keeps the group on one line: LLVM Flang may otherwise split a
+   ! doubled quote across records, which it then cannot read back.
+   open(file='_test_cli',newunit=lun,delim='quote',recl=4096)
+   write(lun,nml=act_cli,delim='quote')
+   close(unit=lun)
 endif
 
 contains
@@ -305,7 +316,7 @@ class(fpm_cmd_settings), allocatable :: cmd_settings
 ! duplicates the calls as seen in the main program for fpm
 call get_command_line_settings(cmd_settings)
 
-allocate (character(len=len(name)) :: act_name(0) )
+act_name=''
 allocate(character(len=15) :: act_features(max_names))
 act_features=[(repeat(' ',15),i=1,max_names)]
 act_args=''
@@ -330,7 +341,7 @@ select type(settings=>cmd_settings)
 type is (fpm_new_settings)
     act_w_e=settings%with_executable
     act_w_t=settings%with_test
-    act_name=[trim(settings%name)]
+    act_name(1)=settings%name
 type is (fpm_build_settings)
     if (allocated(settings%profile)) act_profile=settings%profile
     if (allocated(settings%features)) then
@@ -345,7 +356,7 @@ type is (fpm_run_settings)
             act_features(i) = settings%features(i)%s
         end do
     end if
-    act_name=settings%name
+    act_name(:size(settings%name))=settings%name
     if (allocated(settings%args)) act_args=settings%args
 type is (fpm_test_settings)
     if (allocated(settings%profile)) act_profile=settings%profile
@@ -354,7 +365,7 @@ type is (fpm_test_settings)
             act_features(i) = settings%features(i)%s
         end do
     end if
-    act_name=settings%name
+    act_name(:size(settings%name))=settings%name
     if (allocated(settings%args)) act_args=settings%args
 type is (fpm_clean_settings)
     act_c_s=settings%clean_skip
@@ -370,12 +381,6 @@ type is (fpm_publish_settings)
     act_dry_run=settings%is_dry_run
     act_token=settings%token
 end select
-
-! A long record keeps the group on one line: LLVM Flang may otherwise split a
-! doubled quote across records, which it then cannot read back.
-open(file='_test_cli',newunit=lun,delim='quote',recl=4096)
-write(lun,nml=act_cli,delim='quote')
-close(unit=lun)
 
 end subroutine parse
 
