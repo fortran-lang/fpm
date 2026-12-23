@@ -9,6 +9,7 @@ module test_source_parsing
     use fpm_strings, only: operator(.in.), lower, string_t
     use fpm_error, only: file_parse_error, fatal_error
     use fpm_manifest_preprocess, only: preprocess_config_t
+    use, intrinsic :: iso_fortran_env, only: int64
     implicit none
     private
 
@@ -64,7 +65,8 @@ contains
             & new_unittest("define-without-trailing-space", test_define_no_trailing_space), &
             & new_unittest("macro-case-sensitivity", test_macro_case_sensitivity), &
             & new_unittest("if-macro-truthy", test_if_macro_truthy), &
-            & new_unittest("if-macro-truthy-from-define", test_if_macro_truthy_from_define) &
+            & new_unittest("if-macro-truthy-from-define", test_if_macro_truthy_from_define), &
+            & new_unittest("digest-line-breaks", test_digest_line_breaks) &
             ]
 
     end subroutine collect_source_parsing
@@ -2595,6 +2597,85 @@ contains
         end if
 
     end subroutine test_if_macro_truthy_from_define
+
+
+    !> Check that adding a blank line or moving a line break changes the source digest (#1466)
+    subroutine test_digest_line_breaks(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        integer(int64) :: original, again, blank_line, joined, split
+
+        call source_digest([character(16) :: 'program p', '  print *, 1', 'end program p'], .false., original, error)
+        if (allocated(error)) return
+        call source_digest([character(16) :: 'program p', '  print *, 1', 'end program p'], .false., again, error)
+        if (allocated(error)) return
+        call source_digest([character(16) :: 'program p', '', '  print *, 1', 'end program p'], .false., blank_line, error)
+        if (allocated(error)) return
+        ! The same characters, with the line break in a different place
+        call source_digest([character(16) :: 'program p', '  !print *, 1', 'end program p'], .false., joined, error)
+        if (allocated(error)) return
+        call source_digest([character(16) :: 'program p', '  !', 'print *, 1', 'end program p'], .false., split, error)
+        if (allocated(error)) return
+
+        if (again /= original) then
+            call test_failed(error, 'The same Fortran source gives a different digest')
+            return
+        end if
+        if (blank_line == original) then
+            call test_failed(error, 'Adding a blank line to a Fortran source does not change its digest')
+            return
+        end if
+        if (split == joined) then
+            call test_failed(error, 'Moving a line break in a Fortran source does not change its digest')
+            return
+        end if
+
+        call source_digest([character(16) :: 'int f(void) {', '  return 1;', '}'], .true., original, error)
+        if (allocated(error)) return
+        call source_digest([character(16) :: 'int f(void) {', '', '  return 1;', '}'], .true., blank_line, error)
+        if (allocated(error)) return
+
+        if (blank_line == original) then
+            call test_failed(error, 'Adding a blank line to a C source does not change its digest')
+            return
+        end if
+
+    end subroutine test_digest_line_breaks
+
+
+    !> Write lines to a temporary source file, and return the digest that the parser gives it
+    subroutine source_digest(lines, is_c, digest, error)
+        character(*), intent(in) :: lines(:)
+        logical, intent(in) :: is_c
+        integer(int64), intent(out) :: digest
+        type(error_t), allocatable, intent(out) :: error
+
+        integer :: unit, i
+        character(:), allocatable :: temp_file
+        type(srcfile_t) :: source
+
+        digest = 0
+        temp_file = get_temp_filename()
+        open(file=temp_file, newunit=unit)
+        do i = 1, size(lines)
+            write(unit, '(a)') trim(lines(i))
+        end do
+        close(unit)
+
+        if (is_c) then
+            source = parse_c_source(temp_file, error)
+        else
+            source = parse_f_source(temp_file, error)
+        end if
+
+        open(file=temp_file, newunit=unit)
+        close(unit, status='delete')
+        if (allocated(error)) return
+        digest = source%digest
+
+    end subroutine source_digest
 
 
 end module test_source_parsing
