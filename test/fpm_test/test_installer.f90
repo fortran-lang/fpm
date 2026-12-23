@@ -8,7 +8,7 @@ module test_installer
     use fpm_environment, only : OS_WINDOWS, OS_LINUX, os_is_unix
     use fpm_filesystem, only : join_path, mkdir, os_delete_dir
     use fpm_installer
-    use fpm_strings, only : string_t, operator(.in.)
+    use fpm_strings, only : string_t, operator(.in.), add_strings
     use fpm_targets, only: build_target_ptr, add_target, FPM_TARGET_ARCHIVE, &
         FPM_TARGET_SHARED
     implicit none
@@ -444,7 +444,7 @@ contains
         !> Error handling
         type(error_t), allocatable, intent(out) :: error
 
-        self%runs = [self%runs, string_t(command)]
+        call add_strings(self%runs, string_t(command))
 
     end subroutine recording_run
 

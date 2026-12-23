@@ -23,7 +23,7 @@ module test_toml
     use fpm_manifest_profile, only: profile_config_t
     use fpm_environment, only: OS_ALL, OS_LINUX, OS_MACOS
     use fpm_versioning, only: new_version
-    use fpm_strings, only: string_t, operator(==), split
+    use fpm_strings, only: string_t, operator(==), split, add_strings
     use fpm_model, only: fortran_config_t, package_t, FPM_SCOPE_LIB, FPM_UNIT_MODULE, fpm_model_t, &
          & srcfile_t
     use fpm_compiler, only: archiver_t, compiler_t, id_all, id_gcc
@@ -1229,7 +1229,10 @@ contains
 
            install % library = mod(loop,2)==0
            ! First pass without data entries, second pass with them
-           if (loop==2) install % data = [string_t("share"), string_t("README.md")]
+           if (loop==2) then
+              call add_strings(install % data, string_t("share"))
+              call add_strings(install % data, string_t("README.md"))
+           end if
 
             ! Test full object
             call install%test_serialization('install_config_roundtrip',error)
@@ -1239,7 +1242,8 @@ contains
 
         ! Configurations that differ only in their data entries are not the same
         other = install
-        other % data = [string_t("share")]
+        deallocate(other % data)
+        call add_strings(other % data, string_t("share"))
         if (install == other) then
             call fatal_error(error, 'install_config_t: different data entries compare equal')
             return

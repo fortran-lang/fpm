@@ -8,7 +8,7 @@ module test_manifest
     use fpm_compiler, only: id_gcc, id_intel_classic_nix
     use fpm_environment, only: OS_LINUX
     use fpm_manifest_feature, only: feature_config_t
-    use fpm_strings, only: operator(.in.), string_t
+    use fpm_strings, only: operator(.in.), string_t, add_strings
     use fpm_error, only: fatal_error, error_t
     use tomlf, only : new_table, toml_table, toml_array
     use fpm_toml, only : add_table, add_array, get_value, get_list, set_value, set_list
@@ -1437,7 +1437,8 @@ contains
         type(string_t), allocatable :: data(:)
 
         table = toml_table()
-        data = [string_t("share/tables"), string_t("README.md")]
+        call add_strings(data, string_t("share/tables"))
+        call add_strings(data, string_t("README.md"))
         call set_list(table, "data", data, error)
         if (allocated(error)) return
 
