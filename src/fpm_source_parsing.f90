@@ -517,6 +517,25 @@ subroutine add_macro(macros, macro)
 
 end subroutine add_macro
 
+!> Remove every definition of a macro, with or without a value
+subroutine remove_macro(macros, name)
+    type(string_t), allocatable, intent(inout) :: macros(:)
+    character(*), intent(in) :: name
+    integer :: i, kept, separator
+
+    if (.not. allocated(macros)) return
+
+    kept = 0
+    do i = 1, size(macros)
+        separator = index(macros(i)%s, '=')
+        if (separator == 0) separator = len(macros(i)%s) + 1
+        if (macros(i)%s(:separator-1) == name) cycle
+        kept = kept + 1
+        macros(kept) = macros(i)
+    end do
+    macros = macros(:kept)
+end subroutine remove_macro
+
 !> Start a CPP conditional block (active or inactive)
 subroutine start_cpp_block(blk, lower_line, line, preprocess, defined_macros)
     type(cpp_block), intent(inout) :: blk
@@ -744,6 +763,7 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
     integer :: stat
     integer :: fh, n_use, n_include, n_mod, n_parent, i, j, ic, pass
     type(cpp_block) :: cpp_blk
+    type(preprocess_config_t) :: active_preprocess
     type(string_t), allocatable :: file_lines(:), file_lines_lower(:)
     type(string_t), allocatable :: defined_macros(:)
     character(:), allocatable :: temp_string, mod_name, string_parts(:)
@@ -786,6 +806,7 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
         inside_interface = .false.
         cpp_blk = cpp_block()  ! Initialize with default values
         if (allocated(defined_macros)) deallocate(defined_macros)  ! Reset macros each pass
+        if (cpp_conditional_parsing) active_preprocess = preprocess
         file_loop: do i=1,size(file_lines_lower)
 
             ! Skip comment lines and empty lines
@@ -806,7 +827,7 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
                         index(file_lines_lower(i)%s,'#if ') == 1) then
 
                         ! Determine if this conditional block should be active
-                        call start_cpp_block(cpp_blk, file_lines_lower(i)%s, file_lines(i)%s, preprocess, defined_macros)
+                        call start_cpp_block(cpp_blk, file_lines_lower(i)%s, file_lines(i)%s, active_preprocess, defined_macros)
 
                     elseif (index(file_lines_lower(i)%s,'#endif') == 1) then
 
@@ -818,15 +839,37 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
 
                     elseif (index(file_lines_lower(i)%s,'#elif') == 1) then
 
-                        call handle_elif_block(cpp_blk, file_lines_lower(i)%s, file_lines(i)%s, preprocess, defined_macros)
+                        call handle_elif_block(cpp_blk, file_lines_lower(i)%s, file_lines(i)%s, active_preprocess, defined_macros)
 
                     elseif (index(file_lines_lower(i)%s,'#define') == 1) then
 
-                        ! Parse #define and add to defined_macros (only if not in inactive block)
                         if (.not. cpp_blk%inside_inactive_block) then
                             parsed_macro = parse_define_directive(file_lines(i)%s)
                             if (len_trim(parsed_macro) > 0) then
+                                ic = index(parsed_macro, '=')
+                                if (ic > 0) then
+                                    temp_string = parsed_macro(:ic-1)
+                                else
+                                    temp_string = parsed_macro
+                                end if
+
+                                call remove_macro(active_preprocess%macros, temp_string)
+                                call remove_macro(defined_macros, temp_string)
                                 call add_macro(defined_macros, parsed_macro)
+                            end if
+                        end if
+
+                    elseif (index(file_lines_lower(i)%s,'#undef') == 1) then
+
+                        if (.not. cpp_blk%inside_inactive_block) then
+                            parsed_macro = trim(adjustl(file_lines(i)%s))
+                            if (len(parsed_macro) > 6) then
+                                parsed_macro = trim(adjustl(parsed_macro(7:)))
+                                ic = scan(parsed_macro, ' '//achar(9)//'!')
+                                if (ic > 0) parsed_macro = parsed_macro(:ic-1)
+
+                                call remove_macro(active_preprocess%macros, parsed_macro)
+                                call remove_macro(defined_macros, parsed_macro)
                             end if
                         end if
 
