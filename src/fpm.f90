@@ -418,7 +418,13 @@ subroutine new_compiler_flags(model, settings, package)
         
     endif
         
-    model%fortran_compile_flags = assemble_flags(settings%flag,    package%flags, fallback)
+    ! NAG 7.2 workaround: with optimization (-O1 and above), passing the unallocated `fallback`
+    ! as an absent optional argument may behave as if the " -fPIC" branch above had been taken
+    if (allocated(fallback)) then
+        model%fortran_compile_flags = assemble_flags(settings%flag, package%flags, fallback)
+    else
+        model%fortran_compile_flags = assemble_flags(settings%flag, package%flags)
+    end if
     model%c_compile_flags       = assemble_flags(settings%cflag,   package%c_flags)
     model%cxx_compile_flags     = assemble_flags(settings%cxxflag, package%cxx_flags)
     model%link_flags            = assemble_flags(settings%ldflag,  package%link_time_flags)
