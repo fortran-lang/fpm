@@ -13,6 +13,8 @@ module test_module_dependencies
                            split, str_ends_with
     use fpm_compiler, only: new_compiler
     use fpm, only: check_modules_for_duplicates
+    use fpm_filesystem, only: get_temp_filename
+    use fpm_source_parsing, only: parse_f_source
     implicit none
     private
 
@@ -50,6 +52,14 @@ contains
                             test_package_module_duplicates_one_package, should_fail=.true.), &
             & new_unittest("package-with-duplicates-in-two-packages", &
                             test_package_module_duplicates_two_packages, should_fail=.true.), &
+            & new_unittest("submodules-with-same-name", &
+                            test_submodules_with_same_name), &
+            & new_unittest("duplicate-submodules", &
+                            test_duplicate_submodules), &
+            & new_unittest("external-parent-submodule", &
+                            test_external_parent_submodule), &
+            & new_unittest("missing-parent-submodule", &
+                            test_missing_parent_submodule, should_fail=.true.), &
             & new_unittest("subdirectory-module-use", &
                             test_subdirectory_module_use), &
             & new_unittest("invalid-subdirectory-module-use", &
@@ -565,6 +575,155 @@ contains
         end if
     end subroutine test_package_module_duplicates_two_packages
 
+    !> Submodules of different modules can have the same name, also the name of a module
+    subroutine test_submodules_with_same_name(error)
+
+        type(error_t), allocatable, intent(out) :: error
+
+        type(fpm_model_t) :: model
+        type(build_target_ptr), allocatable :: targets(:)
+        logical :: duplicates_found
+        integer :: i
+
+        allocate(model%external_modules(0))
+        allocate(model%packages(1))
+        allocate(model%packages(1)%sources(7))
+
+        model%package_name = "test"
+        model%build_prefix = ""
+        model%packages(1)%name = "package1"
+
+        associate(sources => model%packages(1)%sources)
+            call parse_source(sources(1), "module a", error)
+            if (.not.allocated(error)) call parse_source(sources(2), "module b", error)
+            if (.not.allocated(error)) call parse_source(sources(3), "submodule (a) impl", error)
+            if (.not.allocated(error)) call parse_source(sources(4), "submodule (b) impl", error)
+            if (.not.allocated(error)) call parse_source(sources(5), "submodule (a:impl) nested", error)
+            if (.not.allocated(error)) call parse_source(sources(6), "submodule (b:impl) nested", error)
+            if (.not.allocated(error)) call parse_source(sources(7), "submodule (a) b", error)
+        end associate
+        if (allocated(error)) return
+
+        duplicates_found = .false.
+        call check_modules_for_duplicates(model, duplicates_found)
+        if (duplicates_found) then
+            call test_failed(error,'Submodules of different modules reported as duplicates')
+            return
+        end if
+
+        call targets_from_sources(targets,model,.false.,error=error)
+        if (allocated(error)) return
+
+        if (size(targets) /= 8) then
+            call test_failed(error,'Incorrect number of targets - expecting eight')
+            return
+        end if
+
+        ! Modules do not depend on anything
+        do i=1,2
+            call check_target(targets(i+1)%ptr,type=FPM_TARGET_OBJECT,n_depends=0, &
+                              source=model%packages(1)%sources(i),error=error)
+            if (allocated(error)) return
+        end do
+
+        ! Submodules depend on their own parent only: target i+1 is source i
+        do i=3,6
+            call check_target(targets(i+1)%ptr,type=FPM_TARGET_OBJECT,n_depends=1, &
+                              deps=[targets(i-1)],source=model%packages(1)%sources(i),error=error)
+            if (allocated(error)) return
+        end do
+
+        call check_target(targets(8)%ptr,type=FPM_TARGET_OBJECT,n_depends=1, &
+                          deps=[targets(2)],source=model%packages(1)%sources(7),error=error)
+
+    end subroutine test_submodules_with_same_name
+
+    !> Two submodules of the same module cannot have the same name
+    subroutine test_duplicate_submodules(error)
+
+        type(error_t), allocatable, intent(out) :: error
+
+        type(fpm_model_t) :: model
+        logical :: duplicates_found
+
+        allocate(model%packages(1))
+        allocate(model%packages(1)%sources(2))
+
+        model%package_name = "test"
+        model%build_prefix = ""
+        model%packages(1)%name = "package1"
+
+        call parse_source(model%packages(1)%sources(1), "submodule (a) impl", error)
+        if (allocated(error)) return
+        call parse_source(model%packages(1)%sources(2), "submodule (a:other) impl", error)
+        if (allocated(error)) return
+
+        duplicates_found = .false.
+        call check_modules_for_duplicates(model, duplicates_found)
+        if (.not.duplicates_found) call test_failed(error,'Duplicate submodules not found')
+
+    end subroutine test_duplicate_submodules
+
+    !> The parent submodule can belong to an external module
+    subroutine test_external_parent_submodule(error)
+
+        type(error_t), allocatable, intent(out) :: error
+
+        type(fpm_model_t) :: model
+        type(build_target_ptr), allocatable :: targets(:)
+
+        allocate(model%packages(1))
+        allocate(model%packages(1)%sources(1))
+
+        model%package_name = "test"
+        model%build_prefix = ""
+        model%packages(1)%name = "package1"
+
+        call parse_source(model%packages(1)%sources(1), "submodule (ext:parent) child", error)
+        if (allocated(error)) return
+
+        ! Either the module or its submodule is listed in the manifest
+        model%external_modules = [string_t("ext")]
+        call targets_from_sources(targets,model,.false.,error=error)
+        if (allocated(error)) return
+
+        model%external_modules = [string_t("parent")]
+        call targets_from_sources(targets,model,.false.,error=error)
+
+    end subroutine test_external_parent_submodule
+
+    !> The parent submodule must extend the same module
+    subroutine test_missing_parent_submodule(error)
+
+        type(error_t), allocatable, intent(out) :: error
+
+        type(fpm_model_t) :: model
+        type(build_target_ptr), allocatable :: targets(:)
+
+        allocate(model%external_modules(0))
+        allocate(model%packages(1))
+        allocate(model%packages(1)%sources(4))
+
+        model%package_name = "test"
+        model%build_prefix = ""
+        model%packages(1)%name = "package1"
+
+        associate(sources => model%packages(1)%sources)
+            call parse_source(sources(1), "module a", error)
+            if (.not.allocated(error)) call parse_source(sources(2), "module b", error)
+            if (.not.allocated(error)) call parse_source(sources(3), "submodule (b) impl", error)
+            if (.not.allocated(error)) call parse_source(sources(4), "submodule (a:impl) nested", error)
+        end associate
+        if (allocated(error)) then
+            print '(a)', error%message
+            deallocate(error) ! not the expected failure
+            return
+        end if
+
+        call targets_from_sources(targets,model,.false.,error=error)
+
+    end subroutine test_missing_parent_submodule
+
 
     !> Check tree-shaking of unused modules
     !>  Unused module should not be included in targets
@@ -806,6 +965,29 @@ contains
         end if
 
     end subroutine test_link_flags_after_objects
+
+    !> Helper to parse a source file with a single (sub)module
+    subroutine parse_source(src, statement, error)
+        type(srcfile_t), intent(out) :: src
+        character(*), intent(in) :: statement
+        type(error_t), intent(out), allocatable :: error
+
+        integer :: unit
+        character(:), allocatable :: temp_file
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') statement, "end "//statement(:index(statement," ")-1)
+        close(unit)
+
+        src = parse_f_source(temp_file, error)
+        if (allocated(error)) return
+
+        src%unit_scope = FPM_SCOPE_LIB
+
+    end subroutine parse_source
+
 
     !> Helper to create a new srcfile_t
     function new_test_source(type,file_name, scope, uses, provides) result(src)

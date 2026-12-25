@@ -710,7 +710,9 @@ end subroutine parse_cpp_condition
 !> the `modules_used` field of source objects.
 !>
 !> @note Submodules are treated as normal modules which `use` their
-!> corresponding parent modules.
+!> corresponding parent modules. A submodule name is not a global identifier,
+!> so submodules are listed as `ancestor:name`, where `ancestor` is the module
+!> they extend.
 !>
 !>### Parsing limitations
 !>
@@ -746,7 +748,7 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
     type(cpp_block) :: cpp_blk
     type(string_t), allocatable :: file_lines(:), file_lines_lower(:)
     type(string_t), allocatable :: defined_macros(:)
-    character(:), allocatable :: temp_string, mod_name, string_parts(:)
+    character(:), allocatable :: temp_string, mod_name, ancestor, string_parts(:)
     character(:), allocatable :: parsed_macro
 
     if (.not. exists(f_filename)) then
@@ -1058,11 +1060,10 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
 
                 if (pass == 2) then
 
-                    if (index(temp_string,':') > 0) then
-
-                        temp_string = temp_string(index(temp_string,':')+1:)
-
-                    end if
+                    ! The parent is either a module, or a submodule: ancestor:parent
+                    ic = index(temp_string,':')
+                    ancestor = trim(temp_string(:ic-1))
+                    temp_string = trim(adjustl(temp_string(ic+1:)))
 
                     if (.not.is_fortran_name(temp_string)) then
                         call file_parse_error(error,f_filename, &
@@ -1071,9 +1072,26 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
                         return
                     end if
 
+                    if (ic > 0) then
+
+                        if (.not.is_fortran_name(ancestor)) then
+                            call file_parse_error(error,f_filename, &
+                              'empty or invalid name for submodule ancestor',i, &
+                              file_lines_lower(i)%s, index(file_lines_lower(i)%s,ancestor))
+                            return
+                        end if
+
+                        temp_string = ancestor//':'//temp_string
+
+                    else
+
+                        ancestor = temp_string
+
+                    end if
+
                     f_source%modules_used(n_use)%s = temp_string
                     f_source%parent_modules(n_parent)%s = temp_string
-                    f_source%modules_provided(n_mod)%s = mod_name
+                    f_source%modules_provided(n_mod)%s = ancestor//':'//mod_name
 
                 end if
 

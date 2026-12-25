@@ -790,7 +790,7 @@ subroutine resolve_module_dependencies(targets,external_modules,error)
 
     type(build_target_ptr) :: dep
 
-    integer :: i, j
+    integer :: i, j, ic
 
     do i=1,size(targets)
 
@@ -819,6 +819,14 @@ subroutine resolve_module_dependencies(targets,external_modules,error)
                 end if
 
                 if (.not.associated(dep%ptr)) then
+
+                    ! Parent submodule (ancestor:parent) of an external module
+                    ic = index(targets(i)%ptr%source%modules_used(j)%s,':')
+                    if (ic > 0) then
+                        if ((targets(i)%ptr%source%modules_used(j)%s(:ic-1) .in. external_modules) .or. &
+                            (targets(i)%ptr%source%modules_used(j)%s(ic+1:) .in. external_modules)) cycle
+                    end if
+
                     call fatal_error(error, &
                             'Unable to find source for module dependency: "' // &
                             targets(i)%ptr%source%modules_used(j)%s // &
