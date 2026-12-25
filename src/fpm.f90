@@ -511,6 +511,9 @@ subroutine check_module_names(model, error)
 
                     module_name = model%packages(k)%sources(l)%modules_provided(m)
 
+                    ! Submodules are identified by ancestor:name, only check their own name
+                    module_name = string_t(module_name%s(index(module_name%s,':')+1:))
+
                     valid = is_valid_module_name(module_name, &
                                                  package_name, &
                                                  package_prefix, &

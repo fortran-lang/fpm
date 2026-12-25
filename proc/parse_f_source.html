@@ -92,7 +92,7 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 3.1% of total for procedures.">240 statements</a>
+                 title=" 3.2% of total for procedures.">249 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
@@ -175,7 +175,9 @@
      the <code>modules_used</code> field of source objects.</p>
 <p>@note Note
       Submodules are treated as normal modules which <code>use</code> their
-     corresponding parent modules.</p>
+     corresponding parent modules. A submodule name is not a global identifier,
+     so submodules are listed as <code>ancestor:name</code>, where <code>ancestor</code> is the module
+     they extend.</p>
 <h3 id="parsing-limitations">Parsing limitations</h3>
 <p><strong>Statements must not continued onto another line
   except for an <code>only:</code> list in the <code>use</code> statement.</strong></p>
@@ -218,7 +220,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-error~102"></span>
+              <span class="anchor" id="variable-error~219"></span>
               type(<a href='../type/error_t.html'>error_t</a>),
             </td>
 <td>intent(out),</td>
@@ -233,7 +235,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-preprocess~5"></span>
+              <span class="anchor" id="variable-preprocess~14"></span>
               type(<a href='../type/preprocess_config_t.html'>preprocess_config_t</a>),
             </td>
 <td>intent(in),</td>
@@ -248,7 +250,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-include_dirs~4"></span>
+              <span class="anchor" id="variable-include_dirs~7"></span>
               type(<a href='../type/string_t.html'>string_t</a>),
             </td>
 <td>intent(in),</td>
@@ -300,7 +302,7 @@
 <span class="k">    type</span><span class="p">(</span><span class="n">cpp_block</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">cpp_blk</span>
 <span class="w">    </span><span class="k">type</span><span class="p">(</span><span class="n">string_t</span><span class="p">),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">file_lines</span><span class="p">(:),</span><span class="w"> </span><span class="n">file_lines_lower</span><span class="p">(:)</span>
 <span class="w">    </span><span class="k">type</span><span class="p">(</span><span class="n">string_t</span><span class="p">),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">defined_macros</span><span class="p">(:)</span>
-<span class="w">    </span><span class="kt">character</span><span class="p">(:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">temp_string</span><span class="p">,</span><span class="w"> </span><span class="n">mod_name</span><span class="p">,</span><span class="w"> </span><span class="n">string_parts</span><span class="p">(:)</span>
+<span class="w">    </span><span class="kt">character</span><span class="p">(:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">temp_string</span><span class="p">,</span><span class="w"> </span><span class="n">mod_name</span><span class="p">,</span><span class="w"> </span><span class="n">ancestor</span><span class="p">,</span><span class="w"> </span><span class="n">string_parts</span><span class="p">(:)</span>
 <span class="w">    </span><span class="kt">character</span><span class="p">(:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">parsed_macro</span>
 
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(.</span><span class="nb">not</span><span class="p">.</span><span class="w"> </span><span class="n">exists</span><span class="p">(</span><span class="n">f_filename</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
@@ -612,22 +614,38 @@
 
 <span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">pass</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">then</span>
 
-<span class="k">                    if</span><span class="w"> </span><span class="p">(</span><span class="nb">index</span><span class="p">(</span><span class="n">temp_string</span><span class="p">,</span><span class="s1">':'</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">then</span>
+<span class="w">                    </span><span class="c">! The parent is either a module, or a submodule: ancestor:parent</span>
+<span class="w">                    </span><span class="n">ic</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">index</span><span class="p">(</span><span class="n">temp_string</span><span class="p">,</span><span class="s1">':'</span><span class="p">)</span>
+<span class="w">                    </span><span class="n">ancestor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">trim</span><span class="p">(</span><span class="n">temp_string</span><span class="p">(:</span><span class="n">ic</span><span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+<span class="w">                    </span><span class="n">temp_string</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">trim</span><span class="p">(</span><span class="nb">adjustl</span><span class="p">(</span><span class="n">temp_string</span><span class="p">(</span><span class="n">ic</span><span class="o">+</span><span class="mi">1</span><span class="p">:)))</span>
 
-<span class="k">                        </span><span class="n">temp_string</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">temp_string</span><span class="p">(</span><span class="nb">index</span><span class="p">(</span><span class="n">temp_string</span><span class="p">,</span><span class="s1">':'</span><span class="p">)</span><span class="o">+</span><span class="mi">1</span><span class="p">:)</span>
-
-<span class="w">                    </span><span class="k">end if</span>
-
-<span class="k">                    if</span><span class="w"> </span><span class="p">(.</span><span class="nb">not</span><span class="p">.</span><span class="n">is_fortran_name</span><span class="p">(</span><span class="n">temp_string</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(.</span><span class="nb">not</span><span class="p">.</span><span class="n">is_fortran_name</span><span class="p">(</span><span class="n">temp_string</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
 <span class="k">                        call </span><span class="n">file_parse_error</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="n">f_filename</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
 <span class="w">                          </span><span class="s1">'empty or invalid name for submodule parent'</span><span class="p">,</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
 <span class="w">                          </span><span class="n">file_lines_lower</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="nb">index</span><span class="p">(</span><span class="n">file_lines_lower</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="p">,</span><span class="n">temp_string</span><span class="p">))</span>
 <span class="w">                        </span><span class="k">return</span>
 <span class="k">                    end if</span>
 
+<span class="k">                    if</span><span class="w"> </span><span class="p">(</span><span class="n">ic</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">then</span>
+
+<span class="k">                        if</span><span class="w"> </span><span class="p">(.</span><span class="nb">not</span><span class="p">.</span><span class="n">is_fortran_name</span><span class="p">(</span><span class="n">ancestor</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
+<span class="k">                            call </span><span class="n">file_parse_error</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="n">f_filename</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">                              </span><span class="s1">'empty or invalid name for submodule ancestor'</span><span class="p">,</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">                              </span><span class="n">file_lines_lower</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="nb">index</span><span class="p">(</span><span class="n">file_lines_lower</span><span class="p">(</span><span class="n">i</span><span class="p">)%</span><span class="n">s</span><span class="p">,</span><span class="n">ancestor</span><span class="p">))</span>
+<span class="w">                            </span><span class="k">return</span>
+<span class="k">                        end if</span>
+
+<span class="k">                        </span><span class="n">temp_string</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ancestor</span><span class="o">//</span><span class="s1">':'</span><span class="o">//</span><span class="n">temp_string</span>
+
+<span class="w">                    </span><span class="k">else</span>
+
+<span class="k">                        </span><span class="n">ancestor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">temp_string</span>
+
+<span class="w">                    </span><span class="k">end if</span>
+
 <span class="k">                    </span><span class="n">f_source</span><span class="p">%</span><span class="n">modules_used</span><span class="p">(</span><span class="n">n_use</span><span class="p">)%</span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">temp_string</span>
 <span class="w">                    </span><span class="n">f_source</span><span class="p">%</span><span class="n">parent_modules</span><span class="p">(</span><span class="n">n_parent</span><span class="p">)%</span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">temp_string</span>
-<span class="w">                    </span><span class="n">f_source</span><span class="p">%</span><span class="n">modules_provided</span><span class="p">(</span><span class="n">n_mod</span><span class="p">)%</span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mod_name</span>
+<span class="w">                    </span><span class="n">f_source</span><span class="p">%</span><span class="n">modules_provided</span><span class="p">(</span><span class="n">n_mod</span><span class="p">)%</span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ancestor</span><span class="o">//</span><span class="s1">':'</span><span class="o">//</span><span class="n">mod_name</span>
 
 <span class="w">                </span><span class="k">end if</span>
 
@@ -720,7 +738,7 @@
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-25 09:02 +0000             </p>
+ on 2026-12-25 10:40 +0000             </p>
           </div>
         </div>
         <br>
