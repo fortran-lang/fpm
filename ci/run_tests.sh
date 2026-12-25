@@ -205,6 +205,11 @@ pushd version_file
 "$fpm" run
 popd
 
+pushd version_prerelease
+"$fpm" build
+"$fpm" run
+popd
+
 pushd include_directory_with_spaces
 "$fpm" run
 popd

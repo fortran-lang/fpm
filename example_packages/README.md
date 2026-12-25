@@ -37,6 +37,7 @@ the features demonstrated in each package and which versions of fpm are supporte
 | submodule_tree_shake        | Test tree-shaking/pruning with submodules dependencies        |            N            |  Y  |
 | tree_shake                  | Test tree-shaking/pruning of unused module dependencies       |            N            |  Y  |
 | version_file                | Read version number from a file in the project root           |            N            |  Y  |
+| version_prerelease          | Pre-release version and build metadata; local path dependency |            N            |  Y  |
 | with_c                      | Compile with `c` source files                                 |            N            |  Y  |
 | with_examples               | Example-only                                                  |            Y            |  Y  |
 | with_makefile               | External build command (makefile)                             |            Y            |  N  |

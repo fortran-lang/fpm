@@ -992,10 +992,14 @@ contains
       call fatal_error(error, "No versions found in '"//path_to_name//"'"); return
     end if
 
-    ! Find the latest version.
+    ! Find the latest version. A pre-release is only used if there is no release.
     version = versions(1)
-    do i = 1, size(versions)
-      if (versions(i) > version) version = versions(i)
+    do i = 2, size(versions)
+      if (versions(i)%is_prerelease() .eqv. version%is_prerelease()) then
+        if (versions(i) > version) version = versions(i)
+      else if (version%is_prerelease()) then
+        version = versions(i)
+      end if
     end do
 
     path_to_name = join_path(path_to_name, version%s())
