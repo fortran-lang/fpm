@@ -1531,6 +1531,14 @@ contains
     ' Libraries and module files are only installed for projects requiring the', &
     ' installation of those components in the package manifest.', &
     '', &
+    ' A preprocessor macro in the manifest can hold the git commit that is', &
+    ' installed: "{commit}" in its value becomes the output of', &
+    ' "git describe --always --dirty". Other subcommands and --no-rebuild leave', &
+    ' such a macro undefined. For example, for a macro that is a string:', &
+    '', &
+    '    [preprocess.cpp]', &
+    '    macros = ["MY_COMMIT=''\"{commit}\"''"]', &
+    '', &
     'OPTIONS', &
     ' --list            list all installable targets for this project,', &
     '                   but do not install any of them', &

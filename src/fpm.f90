@@ -25,6 +25,7 @@ use fpm_manifest, only : get_package_data, package_config_t
 use fpm_manifest_platform, only: platform_config_t
 use fpm_meta, only : resolve_metapackages
 use fpm_error, only : error_t, fatal_error, fpm_stop
+use fpm_git, only : git_describe
 use fpm_toml, only: name_is_json
 use, intrinsic :: iso_fortran_env, only : stdin => input_unit, &
                                         & stdout => output_unit, &
@@ -51,8 +52,8 @@ subroutine build_model(model, settings, package_config, error)
     type(package_config_t), allocatable, target  :: package, dependency_config, dependency
     type(package_config_t), pointer :: manifest
     type(platform_config_t), allocatable, target :: target_platform
-    character(len=:), allocatable :: file_name, lib_dir
-    logical :: has_cpp
+    character(len=:), allocatable :: file_name, lib_dir, commit
+    logical :: has_cpp, with_commit
     logical :: duplicates_found, auto_exe, auto_example, auto_test
     type(string_t) :: include_dir
     type(string_t), allocatable :: lib_dirs(:)
@@ -156,6 +157,14 @@ subroutine build_model(model, settings, package_config, error)
     ! active. Turn preprocessing on even in this case
     has_cpp = package_config%has_cpp() .or. package%has_cpp()
 
+    ! Only an installed program gets the commit it is built from (see set_commit): with it, every
+    ! commit would rebuild the package. --no-rebuild installs what `fpm build` built, without it
+    with_commit = .false.
+    select type (settings)
+        class is (fpm_install_settings)
+            with_commit = .not.settings%no_rebuild
+    end select
+
     do i = 1, model%deps%ndep
         associate(dep => model%deps%dep(i))
             file_name = join_path(dep%proj_dir, "fpm.toml")
@@ -195,6 +204,17 @@ subroutine build_model(model, settings, package_config, error)
                 do j = 1, size(dep%preprocess)
                     call model%packages(i)%preprocess%add_config(dep%preprocess(j))
                 end do
+            end if
+
+            !> Fill in the git commit where a macro asks for it
+            if (model%packages(i)%preprocess%needs_commit()) then
+                commit = ''
+                if (with_commit) then
+                    commit = git_describe(dep%proj_dir)
+                    if (len(commit) == 0) write(stderr, '(a)') '<WARNING> git does not know the commit of '// &
+                        'package "'//manifest%name//'": its macros with {commit} are left out'
+                end if
+                call model%packages(i)%preprocess%set_commit(commit)
             end if
 
             if (model%packages(i)%preprocess%is_cpp()) has_cpp = .true.

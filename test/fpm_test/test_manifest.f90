@@ -86,6 +86,7 @@ contains
             & new_unittest("preprocess-wrongkey", test_preprocess_wrongkey, should_fail=.true.), &
             & new_unittest("preprocessors-empty", test_preprocessors_empty, should_fail=.true.), &
             & new_unittest("macro-parsing", test_macro_parsing, should_fail=.false.), &
+            & new_unittest("macro-commit", test_macro_commit), &
             & new_unittest("macro-parsing-dependency", &
             &              test_macro_parsing_dependency, should_fail=.false.), &
             & new_unittest("features-demo-serialization", test_features_demo_serialization) &
@@ -1509,6 +1510,53 @@ contains
         end if
 
     end subroutine test_macro_parsing
+
+    !> Test that the placeholder {commit} is filled in, or its macro left out without a commit
+    subroutine test_macro_commit(error)
+        use fpm_compiler, only: get_macros, id_gcc
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(package_config_t) :: package
+        character(:), allocatable :: temp_file, with_commit, without_commit
+        integer :: unit
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') &
+            & 'name = "example"', &
+            & 'version = "0.1.0"', &
+            & '[preprocess.cpp]', &
+            & 'macros = ["FOO", "COMMIT=<{commit}>", "VERSION={version}"]'
+        close(unit)
+
+        call get_package_data(package, temp_file, error)
+        if (allocated(error)) return
+
+        if (.not.package%preprocess(1)%needs_commit()) then
+            call test_failed(error, "The placeholder {commit} was not found")
+            return
+        end if
+
+        call package%preprocess(1)%set_commit("v1.0-2-gabc123-dirty")
+        with_commit = get_macros(id_gcc, package%preprocess(1)%macros, package%version)
+        if (with_commit /= " -DFOO -DCOMMIT=<v1.0-2-gabc123-dirty> -DVERSION=0.1.0") then
+            call test_failed(error, "The commit was not filled in:"//with_commit)
+            return
+        end if
+
+        call get_package_data(package, temp_file, error)
+        if (allocated(error)) return
+
+        call package%preprocess(1)%set_commit("")
+        without_commit = get_macros(id_gcc, package%preprocess(1)%macros, package%version)
+        if (without_commit /= " -DFOO -DVERSION=0.1.0") then
+            call test_failed(error, "The macro was not left out without a commit:"//without_commit)
+        end if
+
+    end subroutine test_macro_commit
 
     !> Test macro parsing of the package and its dependency.
     subroutine test_macro_parsing_dependency(error)

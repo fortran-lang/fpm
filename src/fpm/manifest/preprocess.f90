@@ -9,6 +9,10 @@
 !> directories = ["src/feature1", "src/models"]
 !> macros = []
 !> ```
+!>
+!> In the value of a macro, `{version}` stands for the version of the package, and `{commit}` for
+!> the git commit it is installed from, for example `COMMIT='"{commit}"'`. Only `fpm install`
+!> knows the commit: any other command leaves such a macro out (see `[[set_commit]]`).
 
 module fpm_manifest_preprocess
    use fpm_error, only : error_t, syntax_error
@@ -55,14 +59,19 @@ module fpm_manifest_preprocess
       !> Operations
       procedure :: destroy
       procedure :: add_config
+      procedure :: set_commit
 
       !> Properties
       procedure :: is_cpp
       procedure :: is_fypp
+      procedure :: needs_commit
 
    end type preprocess_config_t
 
    character(*), parameter, private :: class_name = 'preprocess_config_t'
+
+   !> Placeholder for the commit in the value of a macro
+   character(*), parameter, private :: commit_placeholder = '{commit}'
 
 contains
 
@@ -340,6 +349,48 @@ contains
         call add_strings(this%directories, that%directories)
 
     end subroutine add_config
+
+    !> Whether a macro contains the placeholder `{commit}`
+    logical function needs_commit(this)
+       class(preprocess_config_t), intent(in) :: this
+       integer :: i
+
+       needs_commit = .false.
+       if (.not.allocated(this%macros)) return
+       do i = 1, size(this%macros)
+          if (index(this%macros(i)%s, commit_placeholder) > 0) needs_commit = .true.
+       end do
+    end function needs_commit
+
+    !> Replace the placeholder `{commit}` in the macros, or remove the macros that contain it
+    !> if `commit` is empty. Without them, a source file can test whether the macro is defined.
+    subroutine set_commit(this, commit)
+       class(preprocess_config_t), intent(inout) :: this
+       !> Name of the commit, or empty if it is not known
+       character(*), intent(in) :: commit
+
+       type(string_t), allocatable :: macros(:)
+       character(:), allocatable :: macro
+       integer :: i, n, pos
+
+       if (.not.this%needs_commit()) return
+
+       allocate(macros(size(this%macros)))
+       n = 0
+       do i = 1, size(this%macros)
+          macro = this%macros(i)%s
+          pos = index(macro, commit_placeholder)
+          if (pos > 0 .and. len(commit) == 0) cycle
+          do while (pos > 0)
+             macro = macro(:pos-1)//commit//macro(pos+len(commit_placeholder):)
+             pos = index(macro, commit_placeholder)
+          end do
+          n = n + 1
+          macros(n)%s = macro
+       end do
+       this%macros = macros(1:n)
+
+    end subroutine set_commit
 
     ! Check cpp
     elemental logical function is_cpp(this)
