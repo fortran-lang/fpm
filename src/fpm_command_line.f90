@@ -264,6 +264,14 @@ character(len=80), parameter :: help_text_environment(*) = [character(len=80) ::
     '                   will be overwritten by --profile command line option' &
     ]
 
+!> Environment variables (prefixed with FPM_) that give the defaults of the build options
+character(len=*), parameter :: fc_env = "FC", cc_env = "CC", ar_env = "AR", &
+    & fflags_env = "FFLAGS", cflags_env = "CFLAGS", cxxflags_env = "CXXFLAGS", &
+    & ldflags_env = "LDFLAGS", fc_default = "gfortran", cc_default = " ", ar_default = " ", &
+    & flags_default = " ", cxx_env = "CXX", cxx_default = " ", build_dir_env = "BUILD_DIR", &
+    & build_dir_default = "build", jobs_env = "JOBS", jobs_default = "0", &
+    & profile_env = "PROFILE", profile_default = " "
+
 contains
     subroutine get_command_line_settings(cmd_settings)
         class(fpm_cmd_settings), allocatable, intent(out) :: cmd_settings
@@ -279,12 +287,6 @@ contains
             & c_compiler, cxx_compiler, archiver, version_s, token_s, config_file, parallel_type
         integer :: jobs
 
-        character(len=*), parameter :: fc_env = "FC", cc_env = "CC", ar_env = "AR", &
-            & fflags_env = "FFLAGS", cflags_env = "CFLAGS", cxxflags_env = "CXXFLAGS", &
-            & ldflags_env = "LDFLAGS", fc_default = "gfortran", cc_default = " ", ar_default = " ", &
-            & flags_default = " ", cxx_env = "CXX", cxx_default = " ", build_dir_env = "BUILD_DIR", &
-            & build_dir_default = "build", jobs_env = "JOBS", jobs_default = "0", &
-            & profile_env = "PROFILE", profile_default = " "
         type(error_t), allocatable :: error
 
         call set_help()
@@ -343,19 +345,19 @@ contains
           ' --runner-args " "'
 
         compiler_args = &
-          ' --profile "'//get_fpm_env(profile_env, profile_default)//'"' // &
+          ' --profile " "' // &
           ' --features " "' // &
           ' --no-prune F' // &
-          ' --compiler "'//get_fpm_env(fc_env, fc_default)//'"' // &
-          ' --c-compiler "'//get_fpm_env(cc_env, cc_default)//'"' // &
-          ' --cxx-compiler "'//get_fpm_env(cxx_env, cxx_default)//'"' // &
-          ' --archiver "'//get_fpm_env(ar_env, ar_default)//'"' // &
-          ' --flag:: "'//get_fpm_env(fflags_env, flags_default)//'"' // &
-          ' --c-flag:: "'//get_fpm_env(cflags_env, flags_default)//'"' // &
-          ' --cxx-flag:: "'//get_fpm_env(cxxflags_env, flags_default)//'"' // &
-          ' --link-flag:: "'//get_fpm_env(ldflags_env, flags_default)//'"' // &
-          ' --build-dir "'//get_fpm_env(build_dir_env, build_dir_default)//'"' // &
-          ' --jobs:j "'//get_fpm_env(jobs_env, jobs_default)//'"'
+          ' --compiler " "' // &
+          ' --c-compiler " "' // &
+          ' --cxx-compiler " "' // &
+          ' --archiver " "' // &
+          ' --flag:: " "' // &
+          ' --c-flag:: " "' // &
+          ' --cxx-flag:: " "' // &
+          ' --link-flag:: " "' // &
+          ' --build-dir " "' // &
+          ' --jobs:j " "'
 
         call check_jobs_flag()
 
@@ -1687,6 +1689,21 @@ contains
     end subroutine get_char_arg
 
 
+    !> Value of a build option: from the command line if given there, else from
+    !> its FPM_ environment variable, else the default. The environment value is
+    !> read here, not passed to set_args, which would parse a '"' in it
+    function option_or_env(name, env, default) result(val)
+      character(len=*), intent(in) :: name, env, default
+      character(len=:), allocatable :: val
+
+      if (specified(name)) then
+          val = sget(name)
+      else
+          val = get_fpm_env(env, default)
+      end if
+    end function option_or_env
+
+
     !> Get an environment variable for fpm, this routine ensures that every variable
     !> used by fpm is prefixed with FPM_.
     function get_fpm_env(env, default) result(val)
@@ -1748,23 +1765,23 @@ contains
         character(len=:), allocatable :: prof, cfg, dump, dir
         character(len=:), allocatable :: feats
 
-        ! Read CLI/env values (sget returns what set_args registered, including defaults)
+        ! Read each value from the command line, else from its FPM_ environment variable
         ! This is equivalent to check_build_vals
-        comp     = sget('compiler');          if (comp == '') comp = 'gfortran'
-        fflags   = ' ' // sget('flag')
-        cflags   = ' ' // sget('c-flag')
-        cxxflags = ' ' // sget('cxx-flag')
-        ldflags  = ' ' // sget('link-flag')
-        prof     = sget('profile')
+        comp     = option_or_env('compiler', fc_env, fc_default); if (comp == '') comp = 'gfortran'
+        fflags   = ' ' // option_or_env('flag', fflags_env, flags_default)
+        cflags   = ' ' // option_or_env('c-flag', cflags_env, flags_default)
+        cxxflags = ' ' // option_or_env('cxx-flag', cxxflags_env, flags_default)
+        ldflags  = ' ' // option_or_env('link-flag', ldflags_env, flags_default)
+        prof     = option_or_env('profile', profile_env, profile_default)
         feats    = sget('features')
         
         ! Set and validate build directory
-        dir      = sget('build-dir')
+        dir      = option_or_env('build-dir', build_dir_env, build_dir_default)
         call validate_build_dir(dir)
 
-        ccomp    = sget('c-compiler')
-        cxcomp   = sget('cxx-compiler')
-        arch     = sget('archiver')
+        ccomp    = option_or_env('c-compiler', cc_env, cc_default)
+        cxcomp   = option_or_env('cxx-compiler', cxx_env, cxx_default)
+        arch     = option_or_env('archiver', ar_env, ar_default)
         
         ! Handle --dump default (empty value means use 'fpm_model.toml')
         if (specified('dump')) then 
@@ -1796,7 +1813,7 @@ contains
             if (allocated(self%features)) deallocate(self%features)
         end if
         
-        ! A profile from FPM_PROFILE (the default of --profile) applies unless
+        ! A profile from FPM_PROFILE (read when --profile is not given) applies unless
         ! --features is given on the command line, which takes precedence over it
         if (len_trim(prof) > 0 .and. (specified('profile') .or. .not.specified('features'))) then
             self%profile = trim(adjustl(prof))
@@ -1821,7 +1838,8 @@ contains
         if (jobs_flag_alone .and. len_trim(sget('jobs')) == 0) then
             self%jobs      = 0
         else
-            self%jobs      = parse_jobs(sget('jobs'), trim(merge('--jobs  ', 'FPM_JOBS', specified('jobs'))))
+            self%jobs      = parse_jobs(option_or_env('jobs', jobs_env, jobs_default), &
+                                        trim(merge('--jobs  ', 'FPM_JOBS', specified('jobs'))))
         end if
 
         ! Optional overrides from caller
