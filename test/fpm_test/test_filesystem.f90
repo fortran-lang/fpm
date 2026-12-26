@@ -24,6 +24,7 @@ contains
             & new_unittest("basename", test_basename), &
             & new_unittest("create-delete-directory", test_mkdir_rmdir), &
             & new_unittest("directory-with-spaces", test_directory_with_spaces), &
+            & new_unittest("delete-directory-with-spaces", test_delete_directory_with_spaces), &
             & new_unittest("test-is-absolute-path", test_is_absolute_path), &
             & new_unittest("test-get-home", test_get_home), &
             & new_unittest("test-split-lines-first-last", test_split_lines_first_last), &
@@ -161,6 +162,37 @@ contains
                 'directory checks distinguish spaced directories, files and missing paths')
         end if
     end subroutine test_directory_with_spaces
+
+    !> os_delete_dir deletes a path with a space or a quote, and nothing else (#1451)
+    subroutine test_delete_directory_with_spaces(error)
+        type(error_t), allocatable, intent(out) :: error
+        character(:), allocatable :: decoy, spaced, quoted
+        integer :: stat
+        logical :: valid
+
+        ! Without quotes, the shell would cut both paths at the space, leaving the decoy as one argument
+        decoy = get_temp_filename()
+        spaced = decoy//' spaced-delete-test'
+        quoted = decoy//" it's"
+        call execute_command_line('mkdir "'//decoy//'"', exitstat=stat)
+        if (stat == 0) call execute_command_line('mkdir "'//spaced//'"', exitstat=stat)
+        if (stat == 0) call execute_command_line('mkdir "'//quoted//'"', exitstat=stat)
+        if (stat /= 0) then
+            call test_failed(error, 'cannot create delete-directory-with-spaces fixtures')
+            return
+        end if
+
+        call os_delete_dir(os_is_unix(), spaced, echo=.false.)
+        call os_delete_dir(os_is_unix(), quoted, echo=.false.)
+        valid = .not. is_dir(spaced) .and. .not. is_dir(quoted) .and. is_dir(decoy)
+
+        if (is_dir(spaced)) call execute_command_line('rmdir "'//spaced//'"')
+        if (is_dir(quoted)) call execute_command_line('rmdir "'//quoted//'"')
+        if (is_dir(decoy)) call execute_command_line('rmdir "'//decoy//'"')
+        if (.not. valid) then
+            call test_failed(error, 'os_delete_dir must delete only the path with a space or a quote')
+        end if
+    end subroutine test_delete_directory_with_spaces
 
     !> Create a directory and verify its existence
     subroutine check_mkdir(error, path)
