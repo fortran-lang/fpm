@@ -114,6 +114,7 @@ type, extends(fpm_build_settings) :: fpm_install_settings
     character(len=:), allocatable :: libdir
     character(len=:), allocatable :: testdir
     character(len=:), allocatable :: includedir
+    character(len=:), allocatable :: datadir
     logical :: no_rebuild
 end type
 
@@ -582,6 +583,7 @@ contains
                 & --bindir "bin" &
                 & --testdir "test" &
                 & --includedir "include" &
+                & --datadir "share" &
                 & --config-file " " &
                 &', help_install, version_text)
             call check_no_unnamed_args('install')
@@ -600,6 +602,7 @@ contains
             call get_char_arg(install_settings%testdir, 'testdir')
             call get_char_arg(install_settings%bindir, 'bindir')
             call get_char_arg(install_settings%includedir, 'includedir')
+            call get_char_arg(install_settings%datadir, 'datadir')
             call move_alloc(install_settings, cmd_settings)
 
         case('list')
@@ -1522,7 +1525,7 @@ contains
     'SYNOPSIS', &
     ' fpm install [--profile PROF] [--flag FFLAGS] [--list] [--no-rebuild]', &
     '             [--prefix DIR] [--bindir DIR] [--libdir DIR] [--includedir DIR]', &
-    '             [--verbose] [--config-file PATH]', &
+    '             [--datadir DIR] [--verbose] [--config-file PATH]', &
     '', &
     'DESCRIPTION', &
     ' Subcommand to install fpm projects. Running install will export the', &
@@ -1547,6 +1550,9 @@ contains
     ' --includedir DIR    subdirectory to place headers and module files in', &
     '                     (default: include)', &
     ' --testdir DIR       subdirectory to place test programs in (default: test)', &     
+    ' --datadir DIR       subdirectory to place the data files listed in the', &
+    '                     install table in, under the package name', &
+    '                     (default: share)', &
     ' --config-file PATH  custom location of the global config file', &
     ' --verbose           print more information', &
     '', &
