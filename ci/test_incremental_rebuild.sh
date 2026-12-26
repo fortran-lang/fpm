@@ -150,4 +150,25 @@ build_fails
 popd
 echo "✓ Sources are rebuilt after their included files changed"
 
+echo "Test 6: sources whose line breaks changed (#1466)"
+mkdir -p "$work/lines/app"
+pushd "$work/lines"
+printf 'name = "lines"\n' > fpm.toml
+printf 'program main\n  print *, 1\n  !print *, 2\nend program\n' > app/main.f90
+"$fpm" build
+expect 1 "$fpm" run
+# Add a blank line: the program must be recompiled, so that its line numbers match the source
+printf 'program main\n\n  print *, 1\n  !print *, 2\nend program\n' > app/main.f90
+"$fpm" build 2>&1 | tee build.log
+if grep -q "Project is up to date" build.log; then
+    echo "ERROR: adding a blank line did not rebuild the program"
+    exit 1
+fi
+# Move a line break: the same characters, but the second print is no longer a comment
+printf 'program main\n\n  print *, 1\n  !\nprint *, 2\nend program\n' > app/main.f90
+"$fpm" build
+expect $'1\n2' "$fpm" run
+popd
+echo "✓ Sources are rebuilt after their line breaks changed"
+
 echo "All incremental rebuild tests passed"
