@@ -92,7 +92,7 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title="<p> 3.6% of total for derived types.</p>Including implementation: 155 statements,  2.3% of total for derived types.">23 statements</a>
+                 title="<p> 3.9% of total for derived types.</p>Including implementation: 177 statements,  2.6% of total for derived types.">25 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
@@ -134,17 +134,18 @@
       </a>
       <div id="vars-0" class="collapse">
         <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../type/installer_t.html#variable-bindir~3">bindir</a>
-            <a class="list-group-item" href="../type/installer_t.html#variable-copy~2">copy</a>
+            <a class="list-group-item" href="../type/installer_t.html#variable-bindir">bindir</a>
+            <a class="list-group-item" href="../type/installer_t.html#variable-copy">copy</a>
+            <a class="list-group-item" href="../type/installer_t.html#variable-datadir">datadir</a>
             <a class="list-group-item" href="../type/installer_t.html#variable-includedir">includedir</a>
-            <a class="list-group-item" href="../type/installer_t.html#variable-libdir~5">libdir</a>
+            <a class="list-group-item" href="../type/installer_t.html#variable-libdir~4">libdir</a>
             <a class="list-group-item" href="../type/installer_t.html#variable-moduledir">moduledir</a>
             <a class="list-group-item" href="../type/installer_t.html#variable-move">move</a>
-            <a class="list-group-item" href="../type/installer_t.html#variable-os~5">os</a>
+            <a class="list-group-item" href="../type/installer_t.html#variable-os~3">os</a>
             <a class="list-group-item" href="../type/installer_t.html#variable-prefix~6">prefix</a>
             <a class="list-group-item" href="../type/installer_t.html#variable-testdir">testdir</a>
-            <a class="list-group-item" href="../type/installer_t.html#variable-unit~31">unit</a>
-            <a class="list-group-item" href="../type/installer_t.html#variable-verbosity~19">verbosity</a>
+            <a class="list-group-item" href="../type/installer_t.html#variable-unit~21">unit</a>
+            <a class="list-group-item" href="../type/installer_t.html#variable-verbosity~12">verbosity</a>
         </div>
       </div>
     </div>
@@ -171,7 +172,8 @@
       </a>
       <div id="boundprocs-0" class="collapse">
         <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../type/installer_t.html#boundprocedure-install">install</a>
+            <a class="list-group-item" href="../type/installer_t.html#boundprocedure-install~2">install</a>
+            <a class="list-group-item" href="../type/installer_t.html#boundprocedure-install_data">install_data</a>
             <a class="list-group-item" href="../type/installer_t.html#boundprocedure-install_destination">install_destination</a>
             <a class="list-group-item" href="../type/installer_t.html#boundprocedure-install_executable">install_executable</a>
             <a class="list-group-item" href="../type/installer_t.html#boundprocedure-install_header">install_header</a>
@@ -218,7 +220,7 @@
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-bindir~3"></span>
+              <span class="anchor" id="variable-bindir"></span>
               character(len=:),
             </td>
               <td>public,</td>
@@ -235,7 +237,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-copy~2"></span>
+              <span class="anchor" id="variable-copy"></span>
               character(len=:),
             </td>
               <td>public,</td>
@@ -248,6 +250,23 @@
                 <td></td>
             <td>
                 <p>Command to copy objects into the installation prefix</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-datadir"></span>
+              character(len=:),
+            </td>
+              <td>public,</td>
+            <td>
+              allocatable
+            </td>
+            <td>::</td>
+            <td><strong>datadir</strong></td>
+                <td></td>
+                <td></td>
+            <td>
+                <p>Data directory relative to the installation prefix</p>
             </td>
         </tr>
         <tr>
@@ -269,7 +288,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-libdir~5"></span>
+              <span class="anchor" id="variable-libdir~4"></span>
               character(len=:),
             </td>
               <td>public,</td>
@@ -320,7 +339,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-os~5"></span>
+              <span class="anchor" id="variable-os~3"></span>
               integer,
             </td>
               <td>public</td>
@@ -371,7 +390,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-unit~31"></span>
+              <span class="anchor" id="variable-unit~21"></span>
               integer,
             </td>
               <td>public</td>
@@ -388,7 +407,7 @@
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-verbosity~19"></span>
+              <span class="anchor" id="variable-verbosity~12"></span>
               integer,
             </td>
               <td>public</td>
@@ -416,7 +435,7 @@
           <div class="row">
               <div class="card mt-3">
     <div class="card-header codesum">
-      <span class="anchor" id="boundprocedure-install"></span>
+      <span class="anchor" id="boundprocedure-install~2"></span>
       <h3>
           procedure, public ::
   <strong>install</strong>
@@ -489,6 +508,111 @@
             <td><strong>destination</strong></td>
             <td>
                 <p>Path to the destination inside the prefix</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" ></span>
+              type(<a href='error_t.html'>error_t</a>),
+            </td>
+<td>intent(out),</td>
+              <td></td>            <td>
+              allocatable
+            </td>
+            <td>::</td>
+            <td><strong>error</strong></td>
+            <td>
+                <p>Error handling</p>
+            </td>
+        </tr>
+    </tbody>
+  </table>
+
+
+          </li>
+      </ul>
+  </div>
+
+          </div>
+          <div class="row">
+              <div class="card mt-3">
+    <div class="card-header codesum">
+      <span class="anchor" id="boundprocedure-install_data"></span>
+      <h3>
+          procedure, public ::
+  <strong>install_data</strong>
+        
+      </h3>
+    </div>
+        <div class="card-body">
+          
+          <p>Install a data file or directory in the package&rsquo;s data subdirectory</p>
+        </div>
+      <ul class="list-group">
+          <li class="list-group-item">
+                    <h3>
+    private  subroutine install_data(self, package_name, entry, error)  
+</h3>
+
+  <p>Install a data file, or every file in a data directory, into
+<code>&lt;datadir&gt;/&lt;package&gt;</code> in the installation prefix. Each file keeps its path
+relative to the package root, so <code>data/table.dat</code> is installed to
+<code>&lt;prefix&gt;/&lt;datadir&gt;/&lt;package&gt;/data/table.dat</code>.</p>
+
+  <h4>Arguments</h4>
+      <table class="table table-striped varlist">
+    <thead>
+      <tr>
+        <th scope="col">Type</th>
+<th scope="col">Intent</th><th scope="col">Optional</th>        <th scope="col">Attributes</th>
+        <th scope="col"></th>
+        <th scope="col">Name</th>
+        <th scope="col"></th>
+    </thead>
+    <tbody>
+        <tr>
+            <td>
+              <span class="anchor" ></span>
+              class(<a href='installer_t.html'>installer_t</a>),
+            </td>
+<td>intent(inout)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>self</strong></td>
+            <td>
+                <p>Instance of the installer</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" ></span>
+              character(len=*),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>package_name</strong></td>
+            <td>
+                <p>Name of the package the data belongs to</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" ></span>
+              character(len=*),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>entry</strong></td>
+            <td>
+                <p>Path of the data file or directory, relative to the package root</p>
             </td>
         </tr>
         <tr>
@@ -1218,6 +1342,8 @@
 <span class="w">    </span><span class="kt">character</span><span class="p">(</span><span class="nb">len</span><span class="o">=</span><span class="p">:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">includedir</span>
 <span class="w">    </span><span class="c">!&gt; Module directory relative to the installation prefix</span>
 <span class="w">    </span><span class="kt">character</span><span class="p">(</span><span class="nb">len</span><span class="o">=</span><span class="p">:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">moduledir</span>
+<span class="w">    </span><span class="c">!&gt; Data directory relative to the installation prefix</span>
+<span class="w">    </span><span class="kt">character</span><span class="p">(</span><span class="nb">len</span><span class="o">=</span><span class="p">:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">datadir</span>
 <span class="w">    </span><span class="c">!&gt; Output unit for informative printout</span>
 <span class="w">    </span><span class="kt">integer</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">output_unit</span>
 <span class="w">    </span><span class="c">!&gt; Verbosity of the installer</span>
@@ -1241,6 +1367,8 @@
 <span class="w">    </span><span class="k">procedure</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">install_module</span>
 <span class="w">    </span><span class="c">!&gt; Install a test program in its correct subdirectory</span>
 <span class="w">    </span><span class="k">procedure</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">install_test</span>
+<span class="w">    </span><span class="c">!&gt; Install a data file or directory in the package's data subdirectory</span>
+<span class="w">    </span><span class="k">procedure</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">install_data</span>
 <span class="w">    </span><span class="c">!&gt; Install a generic file into a subdirectory in the installation prefix</span>
 <span class="w">    </span><span class="k">procedure</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">install</span>
 <span class="w">    </span><span class="c">!&gt; Run an installation command, type-bound for unit testing purposes</span>
@@ -1271,7 +1399,7 @@
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-26 11:20 +0000             </p>
+ on 2026-12-26 21:04 +0000             </p>
           </div>
         </div>
         <br>

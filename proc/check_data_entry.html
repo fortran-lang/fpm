@@ -10,7 +10,7 @@
     <meta name="author" content="fortran-lang/fpm contributors" >
     <link rel="icon" href="../favicon.png">
 
-    <title>handle_error &ndash; Fortran-lang/fpm</title>
+    <title>check_data_entry &ndash; Fortran-lang/fpm</title>
 
     <!-- Bootstrap -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
@@ -81,7 +81,7 @@
 
     <div class="container">
   <div class="row">
-    <h1>handle_error
+    <h1>check_data_entry
       <small>Subroutine</small>
       
     </h1>
@@ -92,21 +92,21 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.1% of total for procedures.">7 statements</a>
+                 title=" 0.3% of total for procedures.">22 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/main.f90"> Source File</a>
+              <a href="../src/installer.f90"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/main.f90.html'>main.f90</a></li>
-                <li class="breadcrumb-item"><a href='../program/main.html'>main</a></li>
-            <li class="breadcrumb-item active" aria-current="page">handle_error</li>
+                <li class="breadcrumb-item"><a href='../sourcefile/installer.f90.html'>installer.f90</a></li>
+                <li class="breadcrumb-item"><a href='../module/fpm_installer.html'>fpm_installer</a></li>
+            <li class="breadcrumb-item active" aria-current="page">check_data_entry</li>
           </ol>
         </nav>
       </div>
@@ -149,7 +149,7 @@
     <div class="card card-primary">
       <div class="card-header text-left"><h3 class="card-title">Source Code</h3></div>
       <div class="list-group">
-        <a class="list-group-item" href="../proc/handle_error.html#src">handle_error</a>
+        <a class="list-group-item" href="../proc/check_data_entry.html#src">check_data_entry</a>
       </div>
     </div>
 
@@ -159,10 +159,12 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2> subroutine handle_error(error_)  
+    <h2>public  subroutine check_data_entry(entry, error)  
 </h2>
     
 
+    <p>Check that a data entry of the install table is a path inside the package
+that exists</p>
 
 
     <h3>Arguments</h3>
@@ -178,17 +180,32 @@
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-error_"></span>
-              type(<a href='../type/error_t.html'>error_t</a>),
+              <span class="anchor" id="variable-entry~2"></span>
+              character(len=*),
             </td>
-<td>intent(in),</td>
-              <td>optional</td>            <td>
+<td>intent(in)</td>
+              <td></td>            <td>
               
             </td>
             <td>::</td>
-            <td><strong>error_</strong></td>
+            <td><strong>entry</strong></td>
             <td>
-                
+                <p>Path of the data file or directory, relative to the package root</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-error~127"></span>
+              type(<a href='../type/error_t.html'>error_t</a>),
+            </td>
+<td>intent(out),</td>
+              <td></td>            <td>
+              allocatable
+            </td>
+            <td>::</td>
+            <td><strong>error</strong></td>
+            <td>
+                <p>Error handling</p>
             </td>
         </tr>
     </tbody>
@@ -208,13 +225,38 @@
     
     <section>
     <h2><span class="anchor" id="src"></span>Source Code</h2>
-    <div class="hl codehilite"><pre><span></span><span class="w">    </span><span class="k">subroutine </span><span class="n">handle_error</span><span class="p">(</span><span class="n">error_</span><span class="p">)</span>
-<span class="w">        </span><span class="k">type</span><span class="p">(</span><span class="n">error_t</span><span class="p">),</span><span class="w"> </span><span class="k">optional</span><span class="p">,</span><span class="w"> </span><span class="k">intent</span><span class="p">(</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">error_</span>
-<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">present</span><span class="p">(</span><span class="n">error_</span><span class="p">))</span><span class="w"> </span><span class="k">then</span>
-<span class="k">            write</span><span class="w"> </span><span class="p">(</span><span class="n">error_unit</span><span class="p">,</span><span class="w"> </span><span class="s1">'("[Error]", 1x, a)'</span><span class="p">)</span><span class="w"> </span><span class="n">error_</span><span class="p">%</span><span class="n">message</span>
-<span class="w">            </span><span class="k">call </span><span class="n">fpm_stop</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span>
-<span class="w">        </span><span class="k">end if</span>
-<span class="k">    end subroutine </span><span class="n">handle_error</span>
+    <div class="hl codehilite"><pre><span></span><span class="w">  </span><span class="k">subroutine </span><span class="n">check_data_entry</span><span class="p">(</span><span class="k">entry</span><span class="p">,</span><span class="w"> </span><span class="n">error</span><span class="p">)</span>
+<span class="w">    </span><span class="c">!&gt; Path of the data file or directory, relative to the package root</span>
+<span class="w">    </span><span class="kt">character</span><span class="p">(</span><span class="nb">len</span><span class="o">=*</span><span class="p">),</span><span class="w"> </span><span class="k">intent</span><span class="p">(</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="k">entry</span>
+<span class="w">    </span><span class="c">!&gt; Error handling</span>
+<span class="w">    </span><span class="k">type</span><span class="p">(</span><span class="n">error_t</span><span class="p">),</span><span class="w"> </span><span class="k">allocatable</span><span class="p">,</span><span class="w"> </span><span class="k">intent</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">error</span>
+
+<span class="w">    </span><span class="kt">character</span><span class="p">(</span><span class="nb">len</span><span class="o">=</span><span class="p">:),</span><span class="w"> </span><span class="k">allocatable</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">path</span>
+<span class="w">    </span><span class="kt">integer</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">ii</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">len_trim</span><span class="p">(</span><span class="k">entry</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">then</span>
+<span class="k">      call </span><span class="n">fatal_error</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="w"> </span><span class="s2">"Empty entry in the 'data' list of the install table"</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span>
+<span class="k">    end if</span>
+
+<span class="w">    </span><span class="c">! Compare with '/' only, and pad so that a leading or trailing '..' is found</span>
+<span class="w">    </span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'/'</span><span class="o">//</span><span class="k">entry</span><span class="o">//</span><span class="s1">'/'</span>
+<span class="w">    </span><span class="k">do </span><span class="n">ii</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">path</span><span class="p">(</span><span class="n">ii</span><span class="p">:</span><span class="n">ii</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s1">'\') path(ii:ii) = '</span><span class="o">/</span><span class="s1">'</span>
+<span class="s1">    end do</span>
+
+<span class="s1">    if (is_absolute_path(entry, is_unix=.true.) .or. is_absolute_path(entry, is_unix=.false.) &amp;</span>
+<span class="s1">        .or. entry(1:1) == '</span><span class="err">\</span><span class="s1">' .or. index(path, '</span><span class="o">/</span><span class="p">..</span><span class="o">/</span><span class="s1">') &gt; 0) then</span>
+<span class="s1">      call fatal_error(error, "Data entry '</span><span class="s2">"//entry//"</span><span class="s1">' must be a path inside the package")</span>
+<span class="s1">      return</span>
+<span class="s1">    end if</span>
+
+<span class="s1">    if (.not.exists(entry) .and. .not.is_dir(entry)) then</span>
+<span class="s1">      call fatal_error(error, "Data entry '</span><span class="s2">"//entry//"</span><span class="err">'</span><span class="w"> </span><span class="n">listed</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">install</span><span class="w"> </span><span class="n">table</span><span class="w"> </span><span class="n">does</span><span class="w"> </span><span class="nb">not </span><span class="n">exist</span><span class="err">"</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span>
+<span class="k">    end if</span>
+
+<span class="k">  end subroutine </span><span class="n">check_data_entry</span>
 </pre></div>
 
     </section>
@@ -238,7 +280,7 @@
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-26 11:20 +0000             </p>
+ on 2026-12-26 21:04 +0000             </p>
           </div>
         </div>
         <br>
