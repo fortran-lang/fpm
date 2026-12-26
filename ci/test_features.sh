@@ -363,6 +363,36 @@ rm -rf build
 grep -q "BASELINE active" output.txt || { echo "ERROR: BASELINE not active with no explicit profile"; exit 1; }
 echo "Implicit build includes default features"
 
+# Test: FPM_PROFILE selects the profile when --profile is not given
+echo "Test: FPM_PROFILE=release without --profile"
+rm -rf build
+FPM_PROFILE=release "$fpm" run > output.txt
+grep -q "BASELINE active" output.txt || { echo "ERROR: BASELINE not active with FPM_PROFILE=release"; exit 1; }
+grep -q "RELEASE active" output.txt || { echo "ERROR: RELEASE not active with FPM_PROFILE=release"; exit 1; }
+echo "FPM_PROFILE selects the profile"
+
+# Test: --profile overrides FPM_PROFILE
+echo "Test: --profile debug overrides FPM_PROFILE=release"
+rm -rf build
+FPM_PROFILE=release "$fpm" run --profile debug > output.txt
+grep -q "DEBUG active" output.txt || { echo "ERROR: DEBUG not active with --profile debug"; exit 1; }
+if grep -q "RELEASE active" output.txt; then
+    echo "ERROR: FPM_PROFILE should not apply when --profile is given"
+    exit 1
+fi
+echo "--profile overrides FPM_PROFILE"
+
+# Test: --features is not an error with FPM_PROFILE, and FPM_PROFILE is ignored
+echo "Test: --features ignores FPM_PROFILE"
+rm -rf build
+FPM_PROFILE=myprofile "$fpm" run --features debug > output.txt
+grep -q "DEBUG active" output.txt || { echo "ERROR: DEBUG not active with --features debug"; exit 1; }
+if grep -q "CUSTOM active" output.txt; then
+    echo "ERROR: FPM_PROFILE should not apply when --features is given"
+    exit 1
+fi
+echo "--features ignores FPM_PROFILE"
+
 # Cleanup
 rm -rf build output.txt
 popd
@@ -409,6 +439,40 @@ echo "Bouncing between profiles preserves per-profile output"
 
 # Cleanup
 rm -rf build output.txt
+popd
+
+echo "=== Testing features_library_type package ==="
+
+# A profile chooses the library type of a package whose library fpm finds in src/,
+# as gtk-fortran does: https://fortran-lang.discourse.group/t/11382
+pushd "features_library_type"
+lib=libfeatures_library_type
+shared_libs() { find build \( -name "$lib.so" -o -name "$lib.dylib" -o -name "$lib.dll" \); }
+static_libs() { find build -name "$lib.a"; }
+
+echo "Test: --profile shared-library builds a shared library only"
+rm -rf build
+"$fpm" build --profile shared-library
+test -n "$(shared_libs)" || { echo "ERROR: no shared library with --profile shared-library"; exit 1; }
+test -z "$(static_libs)" || { echo "ERROR: static library built with --profile shared-library"; exit 1; }
+echo "Shared library profile works"
+
+echo "Test: --profile static-library builds a static library only"
+rm -rf build
+"$fpm" build --profile static-library
+test -n "$(static_libs)" || { echo "ERROR: no static library with --profile static-library"; exit 1; }
+test -z "$(shared_libs)" || { echo "ERROR: shared library built with --profile static-library"; exit 1; }
+echo "Static library profile works"
+
+echo "Test: no profile keeps the default archive"
+rm -rf build
+"$fpm" build
+test -n "$(static_libs)" || { echo "ERROR: no archive without a profile"; exit 1; }
+test -z "$(shared_libs)" || { echo "ERROR: shared library built without a profile"; exit 1; }
+echo "Default library type works"
+
+# Cleanup
+rm -rf build
 popd
 
 echo "All FPM features tests passed!"

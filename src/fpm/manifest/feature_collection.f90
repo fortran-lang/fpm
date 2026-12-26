@@ -15,7 +15,8 @@ module fpm_manifest_feature_collection
                           id_unknown, id_gcc, id_f95, id_caf, &
                           id_intel_classic_nix, id_intel_classic_mac, id_intel_classic_windows, &
                           id_intel_llvm_nix, id_intel_llvm_windows, id_intel_llvm_unknown, &
-                          id_pgi, id_nvhpc, id_nag, id_flang, id_lahey, id_lfortran, id_all
+                          id_pgi, id_nvhpc, id_nag, id_flang, id_lahey, id_lfortran, id_all, &
+                          flag_intel_llvm_check
     use fpm_strings, only: string_t, lower, operator(==), split, str
     use tomlf, only: toml_table, toml_array, toml_key, toml_stat
     use fpm_toml, only: get_value, len, serializable_t, set_value, set_string, set_list, add_table, &
@@ -874,8 +875,9 @@ module fpm_manifest_feature_collection
             ' /warn:all /check:all /error-limit:1&
             & /Od /Z7 /assume:byterecl /traceback'))
             
+        ! ifx: -check uninit builds with MemorySanitizer, which aborts in the Intel runtime
         call collection%push_variant(default_variant('debug', id_intel_llvm_nix, OS_LINUX, &
-            ' -warn all -check all -error-limit 1 -O0 -g -assume byterecl -traceback', &
+            ' -warn all'//flag_intel_llvm_check//' -error-limit 1 -O0 -g -assume byterecl -traceback', &
             ' -fPIC', &
             ' -fPIC'))
             

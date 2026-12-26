@@ -390,7 +390,15 @@ intptr_t c_lock_file(const char *path, int wait)
 #else
     /* O_CLOEXEC: a child that outlives fpm, such as a compiler server, must
        not inherit the descriptor and keep holding the lock. */
+#ifdef O_CLOEXEC
     int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0666);
+#else
+    /* Systems older than POSIX.1-2008, such as macOS 10.6, do not define it. */
+    int fd = open(path, O_RDWR | O_CREAT, 0666);
+    if (fd >= 0) {
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
+    }
+#endif
 
     if (fd < 0) {
         return -1;

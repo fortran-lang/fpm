@@ -54,11 +54,12 @@ module fpm_cmd_new
 !> be the first go-to for a CLI utility).
 
 use fpm_command_line, only : fpm_new_settings
-use fpm_environment, only : OS_LINUX, OS_MACOS, OS_WINDOWS
+use fpm_environment, only : OS_LINUX, OS_MACOS, OS_WINDOWS, os_is_unix
 use fpm_filesystem, only : join_path, exists, basename, mkdir, is_dir
 use fpm_filesystem, only : fileopen, fileclose, warnwrite, which, run
 use fpm_strings, only : join, to_fortran_name
 use fpm_error, only : fpm_stop
+use shlex_module, only : sh_quote, ms_quote
 
 use,intrinsic :: iso_fortran_env, only : stderr=>error_unit
 implicit none
@@ -93,8 +94,6 @@ character(len=:,kind=tfc),allocatable :: littlefile(:)
         call mkdir(settings%name)
     endif
 
-    !> temporarily change to new directory as a test. NB: System dependent
-    call run('cd '//settings%name)
     ! NOTE: need some system routines to handle filenames like "."
     ! like realpath() or getcwd().
     bname=basename(settings%name)
@@ -606,7 +605,12 @@ character(len=:,kind=tfc),allocatable :: littlefile(:)
     endif
     ! assumes git(1) is installed and in path
     if(which('git')/='')then
-      call run('git init ' // settings%name)
+      ! Quote the path, so that the shell passes it as one argument
+      if (os_is_unix()) then
+        call run('git init ' // sh_quote(trim(settings%name)))
+      else
+        call run('git init ' // ms_quote(trim(settings%name), for_cmd=.true.))
+      endif
     endif
 contains
 

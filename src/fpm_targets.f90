@@ -790,7 +790,7 @@ subroutine resolve_module_dependencies(targets,external_modules,error)
 
     type(build_target_ptr) :: dep
 
-    integer :: i, j
+    integer :: i, j, ic
 
     do i=1,size(targets)
 
@@ -819,6 +819,14 @@ subroutine resolve_module_dependencies(targets,external_modules,error)
                 end if
 
                 if (.not.associated(dep%ptr)) then
+
+                    ! Parent submodule (ancestor:parent) of an external module
+                    ic = index(targets(i)%ptr%source%modules_used(j)%s,':')
+                    if (ic > 0) then
+                        if ((targets(i)%ptr%source%modules_used(j)%s(:ic-1) .in. external_modules) .or. &
+                            (targets(i)%ptr%source%modules_used(j)%s(ic+1:) .in. external_modules)) cycle
+                    end if
+
                     call fatal_error(error, &
                             'Unable to find source for module dependency: "' // &
                             targets(i)%ptr%source%modules_used(j)%s // &
@@ -1001,13 +1009,26 @@ subroutine prune_build_targets(targets, root_package, prune_unused_objects)
         end associate
     end do
 
+    ! Remove library files whose objects were all pruned above
+    do i=1,size(targets)
+        associate(target=>targets(i)%ptr)
+            if (any(target%target_type == [FPM_TARGET_ARCHIVE,FPM_TARGET_SHARED]) .and. &
+                size(target%dependencies) > 0) then
+                if (all([(target%dependencies(j)%ptr%skip, j=1,size(target%dependencies))])) then
+                    exclude_target(i) = .true.
+                    target%skip = .true.
+                end if
+            end if
+        end associate
+    end do
+
     targets = pack(targets,.not.exclude_target)
 
     ! Remove unused targets from library dependency list
     do j=1,size(targets)
         associate(archive=>targets(j)%ptr)
             
-            if (any(archive%target_type==[FPM_TARGET_ARCHIVE,FPM_TARGET_OBJECT])) then 
+            if (any(archive%target_type==[FPM_TARGET_ARCHIVE,FPM_TARGET_OBJECT,FPM_TARGET_EXECUTABLE])) then
 
                 allocate(exclude_from_archive(size(archive%dependencies)),source=.false.)
 
@@ -1212,14 +1233,10 @@ subroutine resolve_target_linking(targets, model, library, error)
                     ! Gather object files from this package only
                     call get_link_objects(target%link_objects, target, is_exe=.false.)
 
-                    ! Build link flags
+                    ! Objects first. A single-pass linker ignores a library that
+                    ! appears before the object that references it.
                     target%link_flags = string_cat(target%link_objects, " ")
-                    
-                    ! Add global link flags (including metapackage flags like OpenMP)
-                    if (allocated(model%link_flags)) then
-                        target%link_flags = model%link_flags//" "//target%link_flags
-                    endif
-                    
+
                     target%link_flags = target%link_flags // shared_lib_paths
 
                     ! Add dependencies' shared libraries (excluding self)
@@ -1256,8 +1273,13 @@ subroutine resolve_target_linking(targets, model, library, error)
                                         model%compiler%get_install_name_flags(target%output_dir, target%package_name)                    
                     
                     ! Add global link flags (e.g., system-wide libraries)
-                    target%link_flags = target%link_flags // " " // global_link_flags     
-                            
+                    target%link_flags = target%link_flags // " " // global_link_flags
+
+                    ! --link-flag, manifest link flags, and metapackage link flags
+                    ! follow every object and archive.
+                    if (allocated(model%link_flags)) then
+                        target%link_flags = target%link_flags//" "//model%link_flags
+                    end if
 
                 case (FPM_TARGET_EXECUTABLE)
 
@@ -1266,11 +1288,10 @@ subroutine resolve_target_linking(targets, model, library, error)
 
                     call get_link_objects(target%link_objects,target,is_exe=.true.)
 
-                    if (allocated(model%link_flags)) then
-                        target%link_flags = model%link_flags//" "//string_cat(target%link_objects," ")
-                    else 
-                        target%link_flags = " "//string_cat(target%link_objects," ")
-                    end if
+                    ! Objects first. Link flags and libraries follow the objects
+                    ! and the archive: a single-pass linker ignores a library
+                    ! that appears before the object that references it.
+                    target%link_flags = " "//string_cat(target%link_objects," ")
                     
                     ! Add shared libs
                     if (.not.monolithic) then 
@@ -1302,8 +1323,16 @@ subroutine resolve_target_linking(targets, model, library, error)
                     ! On macOS, add room for 2 install_name_tool paths
                     target%link_flags = target%link_flags // model%compiler%get_headerpad_flags()
 
-                    ! On macOS, add room for 2 install_name_tool paths (always needed for executables)
+                    ! Package archive and model libraries, after the objects
+                    target%link_flags = target%link_flags//" "//global_link_flags
 
+                    ! --link-flag and manifest link flags. -L options here apply
+                    ! to the executable-specific libraries that follow.
+                    if (allocated(model%link_flags)) then
+                        target%link_flags = target%link_flags//" "//model%link_flags
+                    end if
+
+                    ! Executable-specific libraries (link= in the manifest) last
                     if (allocated(target%link_libraries)) then
                         if (size(target%link_libraries) > 0) then
                             target%link_flags = model%compiler%enumerate_libraries(target%link_flags, target%link_libraries)
@@ -1311,8 +1340,6 @@ subroutine resolve_target_linking(targets, model, library, error)
                         end if
                     end if
 
-                    target%link_flags = target%link_flags//" "//global_link_flags
-                    
                 end select
 
         end associate

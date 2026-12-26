@@ -92,13 +92,20 @@ subroutine build_model(model, settings, package_config, error)
                                            settings%verbose,error)
     if (allocated(error)) return
 
+    ! The caller picks the library targets from package_config%library: hand it the
+    ! library with the active features applied
+    if (allocated(package%library)) then
+        if (allocated(package_config%library)) deallocate(package_config%library)
+        allocate(package_config%library, source=package%library)
+    end if
+
     ! Print enabled features/profile in verbose mode
     if (settings%verbose) then
         if (allocated(settings%features)) then  
-            if (size(settings%features)>0) print *, '+ features: [', string_cat(settings%features,','),']'
+            if (size(settings%features)>0) print '(a)', ' + features: ['//string_cat(settings%features,',')//']'
         end if
         if (allocated(settings%profile)) then
-            print *, '+ profile: ', settings%profile
+            print '(a)', ' + profile: '//settings%profile
         end if
     end if
 
@@ -330,15 +337,15 @@ subroutine build_model(model, settings, package_config, error)
     endif
 
     if (settings%verbose) then
-        write(*,*)'<INFO> BUILD_NAME: ',model%build_prefix
-        write(*,*)'<INFO> COMPILER:  ',model%compiler%fc
-        write(*,*)'<INFO> C COMPILER:  ',model%compiler%cc
-        write(*,*)'<INFO> CXX COMPILER: ',model%compiler%cxx
-        write(*,*)'<INFO> COMPILER OPTIONS:  ', model%fortran_compile_flags
-        write(*,*)'<INFO> C COMPILER OPTIONS:  ', model%c_compile_flags
-        write(*,*)'<INFO> CXX COMPILER OPTIONS: ', model%cxx_compile_flags
-        write(*,*)'<INFO> LINKER OPTIONS:  ', model%link_flags
-        write(*,*)'<INFO> INCLUDE DIRECTORIES:  [', string_cat(model%include_dirs,','),']'
+        write(*,'(a)')' <INFO> BUILD_NAME: '//model%build_prefix
+        write(*,'(a)')' <INFO> COMPILER:  '//model%compiler%fc
+        write(*,'(a)')' <INFO> C COMPILER:  '//model%compiler%cc
+        write(*,'(a)')' <INFO> CXX COMPILER: '//model%compiler%cxx
+        write(*,'(a)')' <INFO> COMPILER OPTIONS:  '//model%fortran_compile_flags
+        write(*,'(a)')' <INFO> C COMPILER OPTIONS:  '//model%c_compile_flags
+        write(*,'(a)')' <INFO> CXX COMPILER OPTIONS: '//model%cxx_compile_flags
+        write(*,'(a)')' <INFO> LINKER OPTIONS:  '//model%link_flags
+        write(*,'(a)')' <INFO> INCLUDE DIRECTORIES:  ['//string_cat(model%include_dirs,',')//']'
     end if
 
     ! Check for invalid module names
@@ -503,6 +510,9 @@ subroutine check_module_names(model, error)
                 do m=1,size(model%packages(k)%sources(l)%modules_provided)
 
                     module_name = model%packages(k)%sources(l)%modules_provided(m)
+
+                    ! Submodules are identified by ancestor:name, only check their own name
+                    module_name = string_t(module_name%s(index(module_name%s,':')+1:))
 
                     valid = is_valid_module_name(module_name, &
                                                  package_name, &
@@ -803,7 +813,8 @@ subroutine cmd_run(settings,test)
 
                 if (exe_source%unit_scope == run_scope) then
                     write(stderr,'(A)',advance=(merge("yes","no ",modulo(jj,nCol)==0))) &
-                        & [character(len=col_width) :: basename(exe_target%output_file, suffix=.false.)]
+                        & [character(len=col_width) :: basename(exe_target%output_file, &
+                        & suffix=.not.str_ends_with(exe_target%output_file, '.exe'))]
                     jj = jj + 1
                 end if
             end if
@@ -819,7 +830,8 @@ subroutine cmd_run(settings,test)
         write(stderr,*) 'Matched names:'
         do ii=1,size(executables)
             write(stderr,'(A)',advance=(merge("yes","no ",modulo(jj,nCol)==0))) &
-                & [character(len=col_width) :: basename(executables(ii)%s, suffix=.false.)]
+                & [character(len=col_width) :: basename(executables(ii)%s, &
+                & suffix=.not.str_ends_with(executables(ii)%s, '.exe'))]
             jj = jj + 1
         end do
         write(stderr,*)
@@ -827,13 +839,14 @@ subroutine cmd_run(settings,test)
 
 end subroutine cmd_run
 
-subroutine delete_skip(is_unix)
+subroutine delete_skip(is_unix, build_dir)
     !> delete directories in the build folder, skipping dependencies
     logical, intent(in) :: is_unix
+    character(len=*), intent(in) :: build_dir
     character(len=:), allocatable :: dir
     type(string_t), allocatable :: files(:)
     integer :: i
-    call list_files('build', files, .false.)
+    call list_files(build_dir, files, .false.)
     do i = 1, size(files)
         if (is_dir(files(i)%s)) then
             dir = files(i)%s
@@ -942,8 +955,8 @@ subroutine cmd_clean(settings)
 
     ! Handle target-specific cleaning
     if (any([settings%clean_test, settings%clean_apps, settings%clean_examples])) then
-        if (.not. is_dir('build')) then
-            write (stdout, '(A)') "fpm: No build directory found."
+        if (.not. is_dir(settings%build_dir)) then
+            write (stdout, '(A)') "fpm: No build directory found: "//settings%build_dir
             return
         end if
         call delete_targets(settings, error)
@@ -954,21 +967,26 @@ subroutine cmd_clean(settings)
         return
     end if
 
-    if (is_dir('build')) then
+    if (is_dir(settings%build_dir)) then
+        ! fpm writes a .gitignore into every build directory: never delete a directory without one
+        if (.not. exists(join_path(settings%build_dir, '.gitignore'))) then
+            call fpm_stop(1, '"'//settings%build_dir//'" is not an fpm build directory (no .gitignore), not deleting it.')
+        end if
+
         ! Remove the entire build directory
         if (settings%clean_all) then
-            call os_delete_dir(os_is_unix(), 'build'); return
+            call os_delete_dir(os_is_unix(), settings%build_dir); return
         ! Remove the build directory but skip dependencies
         else if (settings%clean_skip) then
-            call delete_skip(os_is_unix()); return
+            call delete_skip(os_is_unix(), settings%build_dir); return
         end if
 
         ! Prompt to remove the build directory but skip dependencies
-        write(stdout, '(A)', advance='no') "Delete build, excluding dependencies (y/n)? "
+        write(stdout, '(A)', advance='no') "Delete "//settings%build_dir//", excluding dependencies (y/n)? "
         read(stdin, '(A1)') user_response
-        if (lower(user_response) == 'y') call delete_skip(os_is_unix())
+        if (lower(user_response) == 'y') call delete_skip(os_is_unix(), settings%build_dir)
     else
-        write (stdout, '(A)') "fpm: No build directory found."
+        write (stdout, '(A)') "fpm: No build directory found: "//settings%build_dir
     end if
 end subroutine cmd_clean
 

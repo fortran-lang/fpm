@@ -77,9 +77,9 @@ jobs:
         patch -p1 < ./ci/single-file.patch
 
     - name: Install fpm
-      uses: fortran-lang/setup-fpm@v10
+      uses: fortran-lang/setup-fpm@v12
       with:
-        fpm-version: 'v0.13.0'
+        fpm-version: 'v0.14.0'
 
     - name: Create single file version
       run: |
@@ -105,6 +105,13 @@ jobs:
         gfortran ${{ env.OUTPUT }} -J ${{ env.BUILD_DIR }} -o ${{ env.BUILD_DIR }}/fpm
       env:
         BUILD_DIR: build/bootstrap
+
+    - name: Check that the single source version reports a bootstrap
+      run: |
+        version=$(${{ env.EXE }} --version)
+        echo "$version"
+        echo "$version" | grep -q '^Version: .*, alpha (bootstrap)'
+        echo "$version" | grep -q '^Parallel: *no (bootstrap)'
 
     - name: Undo patch
       run: |

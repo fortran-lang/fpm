@@ -24,6 +24,7 @@ the features demonstrated in each package and which versions of fpm are supporte
 | hello_world                 | App-only                                                      |            Y            |  Y  |
 | link_executable             | Link external library to a single executable                  |            N            |  Y  |
 | link_external               | Link external library                                         |            N            |  Y  |
+| link_order                  | Link static library called from the package library           |            N            |  Y  |
 | makefile_complex            | External build command (makefile); local path dependency      |            Y            |  N  |
 | preprocess_cpp              | Lib only; C preprocessing; Macro parsing                      |            N            |  Y  |
 | preprocess_cpp_c            | C App; progate macros from fpm.toml to app                    |            N            |  Y  |
@@ -32,6 +33,7 @@ the features demonstrated in each package and which versions of fpm are supporte
 | preprocess_hello_dependency | Lib only; Macros not getting passed here from root            |            N            |  Y  |
 | program_with_module         | App-only; module+program in single source file                |            Y            |  Y  |
 | submodules                  | Lib-only; submodules (3 levels)                               |            N            |  Y  |
+| submodule_same_name         | Submodules of different modules with the same name            |            N            |  Y  |
 | submodule_tree_shake        | Test tree-shaking/pruning with submodules dependencies        |            N            |  Y  |
 | tree_shake                  | Test tree-shaking/pruning of unused module dependencies       |            N            |  Y  |
 | version_file                | Read version number from a file in the project root           |            N            |  Y  |

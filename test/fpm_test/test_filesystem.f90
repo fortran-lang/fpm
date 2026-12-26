@@ -1,6 +1,6 @@
 module test_filesystem
     use testsuite, only: new_unittest, unittest_t, error_t, test_failed
-    use fpm_filesystem, only: canon_path, is_dir, mkdir, os_delete_dir, &
+    use fpm_filesystem, only: basename, canon_path, is_dir, mkdir, os_delete_dir, &
                               join_path, is_absolute_path, get_home, &
                               delete_file, read_lines, get_temp_filename, &
                               command_program, command_not_found, getfile, run
@@ -21,8 +21,10 @@ contains
 
         tests = [ &
             & new_unittest("canon-path", test_canon_path), &
+            & new_unittest("basename", test_basename), &
             & new_unittest("create-delete-directory", test_mkdir_rmdir), &
             & new_unittest("directory-with-spaces", test_directory_with_spaces), &
+            & new_unittest("delete-directory-with-spaces", test_delete_directory_with_spaces), &
             & new_unittest("test-is-absolute-path", test_is_absolute_path), &
             & new_unittest("test-get-home", test_get_home), &
             & new_unittest("test-split-lines-first-last", test_split_lines_first_last), &
@@ -33,7 +35,8 @@ contains
             & new_unittest("command-not-found-present", test_command_not_found_present), &
             & new_unittest("getfile", test_getfile), &
             & new_unittest("delete-file", test_delete_file), &
-            & new_unittest("run-exit-status", test_run_exit_status) &
+            & new_unittest("run-exit-status", test_run_exit_status), &
+            & new_unittest("get-temp-filename-prefix", test_get_temp_filename_prefix) &
             ]
 
     end subroutine collect_filesystem
@@ -160,6 +163,37 @@ contains
         end if
     end subroutine test_directory_with_spaces
 
+    !> os_delete_dir deletes a path with a space or a quote, and nothing else (#1451)
+    subroutine test_delete_directory_with_spaces(error)
+        type(error_t), allocatable, intent(out) :: error
+        character(:), allocatable :: decoy, spaced, quoted
+        integer :: stat
+        logical :: valid
+
+        ! Without quotes, the shell would cut both paths at the space, leaving the decoy as one argument
+        decoy = get_temp_filename()
+        spaced = decoy//' spaced-delete-test'
+        quoted = decoy//" it's"
+        call execute_command_line('mkdir "'//decoy//'"', exitstat=stat)
+        if (stat == 0) call execute_command_line('mkdir "'//spaced//'"', exitstat=stat)
+        if (stat == 0) call execute_command_line('mkdir "'//quoted//'"', exitstat=stat)
+        if (stat /= 0) then
+            call test_failed(error, 'cannot create delete-directory-with-spaces fixtures')
+            return
+        end if
+
+        call os_delete_dir(os_is_unix(), spaced, echo=.false.)
+        call os_delete_dir(os_is_unix(), quoted, echo=.false.)
+        valid = .not. is_dir(spaced) .and. .not. is_dir(quoted) .and. is_dir(decoy)
+
+        if (is_dir(spaced)) call execute_command_line('rmdir "'//spaced//'"')
+        if (is_dir(quoted)) call execute_command_line('rmdir "'//quoted//'"')
+        if (is_dir(decoy)) call execute_command_line('rmdir "'//decoy//'"')
+        if (.not. valid) then
+            call test_failed(error, 'os_delete_dir must delete only the path with a space or a quote')
+        end if
+    end subroutine test_delete_directory_with_spaces
+
     !> Create a directory and verify its existence
     subroutine check_mkdir(error, path)
 
@@ -213,6 +247,37 @@ contains
         end if
 
     end subroutine check_rmdir
+
+    subroutine test_basename(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        call check_basename(error, "app/main.f90", .true., "main.f90")
+        if (allocated(error)) return
+        call check_basename(error, "app/main.f90", .false., "main")
+        if (allocated(error)) return
+        call check_basename(error, "app/my.prog.f90", .false., "my.prog")
+        if (allocated(error)) return
+        call check_basename(error, "archive.tar.gz", .false., "archive.tar")
+        if (allocated(error)) return
+        call check_basename(error, "src/noext", .false., "noext")
+        if (allocated(error)) return
+        call check_basename(error, "dir/.hidden", .false., ".hidden")
+
+    end subroutine test_basename
+
+    subroutine check_basename(error, path, suffix, expected)
+        type(error_t), allocatable, intent(out) :: error
+        character(len=*), intent(in) :: path, expected
+        logical, intent(in) :: suffix
+        character(len=:), allocatable :: base
+
+        base = basename(path, suffix=suffix)
+        if (base /= expected) then
+            call test_failed(error, "basename('"//path//"') returned '"//base// &
+                & "' instead of '"//expected//"'")
+        end if
+
+    end subroutine check_basename
 
     subroutine test_is_absolute_path(error)
         type(error_t), allocatable, intent(out) :: error
@@ -681,5 +746,18 @@ contains
         end if
 
     end subroutine check_glob
+
+    subroutine test_get_temp_filename_prefix(error)
+        type(error_t), allocatable, intent(out) :: error
+        character(:), allocatable :: tempfile
+
+        tempfile = get_temp_filename()
+
+        if (index(basename(tempfile), "fpm-") /= 1) then
+        call test_failed(error, &
+            "Temporary filename does not start with fpm-: "//tempfile)
+        end if
+
+    end subroutine test_get_temp_filename_prefix
 
 end module test_filesystem

@@ -11,8 +11,9 @@ use fpm_command_line, only: &
         fpm_update_settings, &
         fpm_clean_settings, &
         fpm_publish_settings, &
+        fpm_find_settings, &
         get_command_line_settings
-use fpm_error, only: error_t
+use fpm_error, only: error_t, fpm_stop
 use fpm_filesystem, only: exists, parent_dir, join_path
 use fpm, only: cmd_build, cmd_run, cmd_clean
 use fpm_cmd_install, only: cmd_install
@@ -20,6 +21,7 @@ use fpm_cmd_export, only: cmd_export
 use fpm_cmd_new, only: cmd_new
 use fpm_cmd_update, only : cmd_update
 use fpm_cmd_publish, only: cmd_publish
+use fpm_cmd_find,    only: cmd_find
 use fpm_os,  only: change_directory, get_current_directory
 
 implicit none
@@ -52,6 +54,7 @@ end if
 
 select type (settings => cmd_settings)
 type is (fpm_new_settings)
+type is (fpm_find_settings)
 class default
     if (.not.has_manifest(pwd_working)) then
         project_root = pwd_working
@@ -88,6 +91,8 @@ type is (fpm_clean_settings)
     call cmd_clean(settings)
 type is (fpm_publish_settings)
     call cmd_publish(settings)
+type is (fpm_find_settings)
+    call cmd_find(settings)
 end select
 
 if (allocated(project_root)) then
@@ -111,7 +116,7 @@ contains
         type(error_t), optional, intent(in) :: error_
         if (present(error_)) then
             write (error_unit, '("[Error]", 1x, a)') error_%message
-            stop 1
+            call fpm_stop(1, '')
         end if
     end subroutine handle_error
 
