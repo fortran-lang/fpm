@@ -269,73 +269,109 @@ logical function has_comparison_operator(condition)
     has_comparison_operator = index(condition, '==') > 0 .or. index(condition, '!=') > 0
 end function has_comparison_operator
 
-!> Parse #if or #elif condition (handles defined(), !defined(), comparisons, and simple macros)
-subroutine parse_if_condition(lower_line, line, offset, heading_blanks, preprocess_macros, defined_macros, is_active, macro_name)
-    character(*), intent(in) :: lower_line, line
-    integer, intent(in) :: offset, heading_blanks
+!> Evaluate an #if or #elif condition: terms joined by ||, && and !, grouped with parentheses.
+!> macro_name is set to the last macro evaluated
+recursive subroutine parse_if_condition(condition, preprocess_macros, defined_macros, is_active, macro_name)
+    character(*), intent(in) :: condition
     type(string_t), optional, intent(in) :: preprocess_macros(:), defined_macros(:)
     logical, intent(out) :: is_active
     character(:), allocatable, intent(out) :: macro_name
 
-    integer :: start_pos, end_pos, defined_pos
-    character(:), allocatable :: condition
-    logical :: negated
+    character(:), allocatable :: term
+    logical :: left, right
+    integer :: pos
 
-    ! Check for defined() with parentheses: defined(MACRO) or !defined(MACRO)
-    if (index(lower_line, 'defined(') > 0) then
-        start_pos = index(lower_line, 'defined(') + 8
-        end_pos = index(lower_line(start_pos:), ')') - 1
+    ! Ignore a trailing C comment
+    term = trim(adjustl(condition(:index(condition//'/*', '/*')-1)))
 
-        start_pos = start_pos + heading_blanks
+    ! || binds less tightly than &&, so split on it first
+    pos = find_logical_operator(term, '||')
+    if (pos == 0) pos = find_logical_operator(term, '&&')
 
-        if (end_pos > 0) then
-            macro_name = line(start_pos:start_pos + end_pos - 1)
-            is_active = macro_in_list(macro_name, preprocess_macros) .or. &
-                        macro_in_list(macro_name, defined_macros)
-            if (index(lower_line, '!defined(') > 0) is_active = .not. is_active
+    if (pos > 0) then
+        call parse_if_condition(term(:pos-1), preprocess_macros, defined_macros, left, macro_name)
+        call parse_if_condition(term(pos+2:), preprocess_macros, defined_macros, right, macro_name)
+        if (term(pos:pos) == '|') then
+            is_active = left .or. right
         else
-            is_active = .false.
-            macro_name = ""
+            is_active = left .and. right
         end if
-
-    ! Check for defined without parentheses: defined MACRO or !defined MACRO
-    elseif (index(lower_line, 'defined ') > 0) then
-        negated = index(lower_line, '!defined ') > 0
-        if (negated) then
-            defined_pos = index(lower_line, '!defined ') + 9
-        else
-            defined_pos = index(lower_line, 'defined ') + 8
-        end if
-
-        ! Extract macro name (everything after 'defined ' until end of line or next space/operator)
-        start_pos = defined_pos + heading_blanks
-        macro_name = trim(adjustl(line(start_pos:)))
-
-        ! Remove any trailing content after first word
-        end_pos = scan(macro_name, ' &')
-        if (end_pos > 0) macro_name = macro_name(1:end_pos-1)
-
-        is_active = macro_in_list(macro_name, preprocess_macros) .or. &
-                    macro_in_list(macro_name, defined_macros)
-        if (negated) is_active = .not. is_active
-
+    elseif (str_begins_with_str(term, '!')) then
+        call parse_if_condition(term(2:), preprocess_macros, defined_macros, right, macro_name)
+        is_active = .not. right
+    elseif (is_parenthesized(term)) then
+        call parse_if_condition(term(2:len(term)-1), preprocess_macros, defined_macros, is_active, macro_name)
     else
-        condition = trim(adjustl(lower_line(offset:)))
-
-        if (has_comparison_operator(condition)) then
-            call parse_macro_comparison(line(offset+heading_blanks:), preprocess_macros, defined_macros, is_active, macro_name)
-        else
-            ! Simple macro check: #if MACRO
-            ! Per CPP semantics: true if macro is defined with non-zero value
-            start_pos = offset + heading_blanks
-            end_pos = len_trim(lower_line) + heading_blanks
-            macro_name = trim(adjustl(line(start_pos:end_pos)))
-            is_active = macro_is_truthy(macro_name, preprocess_macros, locally_defined=.false.) .or. &
-                        macro_is_truthy(macro_name, defined_macros, locally_defined=.true.)
-        end if
+        call parse_if_term(term, preprocess_macros, defined_macros, is_active, macro_name)
     end if
 
 end subroutine parse_if_condition
+
+!> Position of the first operator outside parentheses, 0 if there is none
+pure integer function find_logical_operator(condition, op) result(pos)
+    character(*), intent(in) :: condition, op
+
+    integer :: depth
+
+    depth = 0
+    do pos = 1, len(condition) - len(op) + 1
+        if (condition(pos:pos) == '(') depth = depth + 1
+        if (condition(pos:pos) == ')') depth = depth - 1
+        if (depth == 0 .and. condition(pos:pos+len(op)-1) == op) return
+    end do
+    pos = 0
+
+end function find_logical_operator
+
+!> Check if one pair of parentheses encloses the whole condition
+pure logical function is_parenthesized(condition)
+    character(*), intent(in) :: condition
+
+    integer :: i, depth
+
+    is_parenthesized = .false.
+    depth = 0
+    do i = 1, len(condition)
+        if (condition(i:i) == '(') depth = depth + 1
+        if (condition(i:i) == ')') depth = depth - 1
+        if (depth == 0) exit
+    end do
+    is_parenthesized = len(condition) > 1 .and. i == len(condition)
+
+end function is_parenthesized
+
+!> Evaluate a single term of a condition: defined(MACRO), defined MACRO, a comparison or a macro
+subroutine parse_if_term(term, preprocess_macros, defined_macros, is_active, macro_name)
+    character(*), intent(in) :: term
+    type(string_t), optional, intent(in) :: preprocess_macros(:), defined_macros(:)
+    logical, intent(out) :: is_active
+    character(:), allocatable, intent(out) :: macro_name
+
+    integer :: end_pos
+
+    if (str_begins_with_str(term, 'defined ') .or. str_begins_with_str(term, 'defined(')) then
+        macro_name = adjustl(term(8:))
+        if (str_begins_with_str(macro_name, '(')) then
+            macro_name = adjustl(macro_name(2:))
+            end_pos = scan(macro_name, ' )')
+        else
+            end_pos = index(macro_name, ' ')
+        end if
+        if (end_pos > 0) macro_name = macro_name(:end_pos-1)
+
+        is_active = macro_in_list(macro_name, preprocess_macros) .or. &
+                    macro_in_list(macro_name, defined_macros)
+    elseif (has_comparison_operator(term)) then
+        call parse_macro_comparison(term, preprocess_macros, defined_macros, is_active, macro_name)
+    else
+        ! Simple macro check: #if MACRO
+        ! Per CPP semantics: true if macro is defined with non-zero value
+        macro_name = term
+        is_active = macro_is_truthy(macro_name, preprocess_macros, locally_defined=.false.) .or. &
+                    macro_is_truthy(macro_name, defined_macros, locally_defined=.true.)
+    end if
+
+end subroutine parse_if_term
 
 !> Check if a macro evaluates to a truthy (non-zero) value
 !> Per CPP semantics: undefined macros = 0, "0" = false, non-zero = true
@@ -685,12 +721,12 @@ subroutine parse_cpp_condition(lower_line, line, preprocess, is_active, macro_na
                            macro_in_list(macro_name, defined_macros))
 
     elseif (str_begins_with_str(lower_line,'#if ')) then
-        call parse_if_condition(lower_line, line, 4, heading_blanks, &
-                                preprocess%macros, defined_macros, is_active, macro_name)
+        call parse_if_condition(line(heading_blanks+4:), preprocess%macros, defined_macros, &
+                                is_active, macro_name)
 
     elseif (str_begins_with_str(lower_line,'#elif')) then
-        call parse_if_condition(lower_line, line, 6, heading_blanks, &
-                                preprocess%macros, defined_macros, is_active, macro_name)
+        call parse_if_condition(line(heading_blanks+6:), preprocess%macros, defined_macros, &
+                                is_active, macro_name)
     else
         is_active = .false.
         macro_name = ""
