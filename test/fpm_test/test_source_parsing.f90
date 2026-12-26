@@ -63,6 +63,7 @@ contains
             & new_unittest("conditional-if-defined", test_conditional_if_defined), &
             & new_unittest("conditional-if-defined-indented", test_conditional_if_defined_indented), &
             & new_unittest("conditional-macro-comparison", test_conditional_macro_comparison), &
+            & new_unittest("conditional-logical-operators", test_conditional_logical_operators), &
             & new_unittest("define-without-trailing-space", test_define_no_trailing_space), &
             & new_unittest("macro-case-sensitivity", test_macro_case_sensitivity), &
             & new_unittest("if-macro-truthy", test_if_macro_truthy), &
@@ -2195,6 +2196,82 @@ contains
         end if
 
     end subroutine test_conditional_macro_comparison
+
+    !> Test conditions that combine terms with &&, ||, ! and parentheses
+    subroutine test_conditional_logical_operators(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        ! ON_A, ON_B and VER=2 are defined, OFF_C and OFF_D are not
+        call check_condition('defined(ON_A) && defined(ON_B)', .true.)
+        call check_condition('defined(ON_A) && defined(OFF_C)', .false.)
+        call check_condition('defined(OFF_C) || defined(ON_A)', .true.)
+        call check_condition('defined(OFF_C) || defined(OFF_D)', .false.)
+        call check_condition('defined(ON_A) && !defined(OFF_C)', .true.)
+        call check_condition('defined(ON_A) && !defined(ON_B)', .false.)
+        call check_condition('defined ON_A && defined OFF_C', .false.)
+        call check_condition('defined(ON_A)&&defined(ON_B)', .true.)
+
+        ! && binds more tightly than ||
+        call check_condition('defined(ON_A) || defined(ON_B) && defined(OFF_C)', .true.)
+        call check_condition('(defined(ON_A) || defined(ON_B)) && defined(OFF_C)', .false.)
+        call check_condition('!(defined(ON_A) && defined(OFF_C))', .true.)
+        call check_condition('(defined(ON_A)) && (defined(ON_B))', .true.)
+
+        ! Comparisons and plain macros as terms
+        call check_condition('defined(VER) && VER == 2', .true.)
+        call check_condition('defined(VER) && (VER != 2)', .false.)
+        call check_condition('VER && !OFF_C', .true.)
+        call check_condition('!VER', .false.)
+
+        ! Blanks around the macro name, trailing comment
+        call check_condition('defined (ON_A)', .true.)
+        call check_condition('!defined( ON_A )', .false.)
+        call check_condition('! defined (OFF_C)', .true.)
+        call check_condition('defined(ON_A) /* && OFF_C */', .true.)
+
+    contains
+
+        !> Check the condition in both #if and #elif
+        subroutine check_condition(condition, expected)
+            character(*), intent(in) :: condition
+            logical, intent(in) :: expected
+
+            type(srcfile_t) :: f_source
+            type(preprocess_config_t) :: cpp_config
+            character(:), allocatable :: temp_file
+            integer :: unit
+
+            if (allocated(error)) return
+
+            temp_file = get_temp_filename()
+            open(file=temp_file, newunit=unit)
+            write(unit, '(a)') &
+                & 'program test', &
+                & '#if '//condition, &
+                & '  use if_module', &
+                & '#endif', &
+                & '#ifdef OFF_C', &
+                & '#elif '//condition, &
+                & '  use elif_module', &
+                & '#endif', &
+                & 'end program test'
+            close(unit)
+
+            call cpp_config%new([string_t('ON_A'), string_t('ON_B'), string_t('VER=2')])
+            f_source = parse_f_source(temp_file, error, preprocess=cpp_config)
+            if (allocated(error)) return
+
+            if (('if_module' .in. f_source%modules_used) .neqv. expected) then
+                call test_failed(error, 'Wrong branch for #if '//condition)
+            else if (('elif_module' .in. f_source%modules_used) .neqv. expected) then
+                call test_failed(error, 'Wrong branch for #elif '//condition)
+            end if
+
+        end subroutine check_condition
+
+    end subroutine test_conditional_logical_operators
 
     !> Test #define directive without trailing space (issue #1222)
     !> This tests for out-of-bounds access when parsing #define at end of line
