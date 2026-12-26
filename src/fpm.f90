@@ -92,6 +92,13 @@ subroutine build_model(model, settings, package_config, error)
                                            settings%verbose,error)
     if (allocated(error)) return
 
+    ! The caller picks the library targets from package_config%library: hand it the
+    ! library with the active features applied
+    if (allocated(package%library)) then
+        if (allocated(package_config%library)) deallocate(package_config%library)
+        allocate(package_config%library, source=package%library)
+    end if
+
     ! Print enabled features/profile in verbose mode
     if (settings%verbose) then
         if (allocated(settings%features)) then  
@@ -503,6 +510,9 @@ subroutine check_module_names(model, error)
                 do m=1,size(model%packages(k)%sources(l)%modules_provided)
 
                     module_name = model%packages(k)%sources(l)%modules_provided(m)
+
+                    ! Submodules are identified by ancestor:name, only check their own name
+                    module_name = string_t(module_name%s(index(module_name%s,':')+1:))
 
                     valid = is_valid_module_name(module_name, &
                                                  package_name, &

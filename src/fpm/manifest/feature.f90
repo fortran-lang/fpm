@@ -1007,11 +1007,12 @@ contains
               if (allocated(error)) return
           end if
      
-          ! Get library configuration
+          ! Get library configuration. Only the package's own [library] gets defaults:
+          ! a feature, read with a platform, overrides just the keys it sets
           call get_value(table, "library", child, requested=.false.)
           if (associated(child)) then
               allocate(self%library)
-              call new_library(self%library, child, error)
+              call new_library(self%library, child, error, defaults=.not.present(platform))
               if (allocated(error)) return
           end if
 

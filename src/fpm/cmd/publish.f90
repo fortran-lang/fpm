@@ -36,6 +36,7 @@ contains
     type(downloader_t) :: downloader
     type(build_lock_t) :: lock
     integer :: i
+    logical :: module_naming
 
     ! Get package data to determine package version.
     call get_package_data(package, 'fpm.toml', error, apply_defaults=.true.)
@@ -48,7 +49,10 @@ contains
 
     !> Checks before uploading the package.
     if (.not. allocated(package%license)) call fpm_stop(1, 'No license specified in fpm.toml.')
-    if (.not. package%build%module_naming) call fpm_stop(1, 'The package does not meet the module naming requirements. '// &
+    ! Without a [build] table, module naming is not enabled
+    module_naming = .false.
+    if (allocated(package%build)) module_naming = package%build%module_naming
+    if (.not. module_naming) call fpm_stop(1, 'The package does not meet the module naming requirements. '// &
       & 'Please set "module-naming = true" in fpm.toml [build] or specify a custom module prefix.')
     if (.not. allocated(version)) call fpm_stop(1, 'No version specified in fpm.toml.')
     if (version%s() == '0') call fpm_stop(1, 'Invalid version: "'//version%s()//'".')
@@ -69,10 +73,11 @@ contains
     end do
 
     tmp_file = get_temp_filename()
-    call git_archive('.', tmp_file, 'HEAD', additional_files=['fpm_model.json'], verbose=settings%verbose, error=error)
-    if (allocated(error)) call fpm_stop(1, '*cmd_publish* Archive error: '//error%message)
+    ! Write the model first: git archive adds it to the tarball
     call model%dump('fpm_model.json', error, json=.true.)
     if (allocated(error)) call fpm_stop(1, '*cmd_publish* Model dump error: '//error%message)
+    call git_archive('.', tmp_file, 'HEAD', additional_files=['fpm_model.json'], verbose=settings%verbose, error=error)
+    if (allocated(error)) call fpm_stop(1, '*cmd_publish* Archive error: '//error%message)
 
     upload_data = [ &
     & string_t('package_name="'//package%name//'"'), &

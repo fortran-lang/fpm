@@ -232,12 +232,12 @@ contains
         exe_path = join_path(self%install_destination(self%bindir) , basename(executable))
         
         ! First path: for bin/lib/include structure
-        cmd = "install_name_tool -add_rpath @executable_path/../lib " // exe_path
+        cmd = 'install_name_tool -add_rpath @executable_path/../lib "'//exe_path//'"'
         call self%run(cmd, error)
         if (allocated(error)) return
 
         ! Second path: same as executable folder
-        cmd = "install_name_tool -add_rpath @executable_path " // exe_path
+        cmd = 'install_name_tool -add_rpath @executable_path "'//exe_path//'"'
         call self%run(cmd, error)
         if (allocated(error)) return
         
