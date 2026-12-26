@@ -26,11 +26,16 @@ contains
             & new_unittest("valid-compare", test_valid_compare), &
             & new_unittest("valid-match", test_valid_match), &
             & new_unittest("valid-string", test_valid_string), &
+            & new_unittest("valid-prerelease", test_valid_prerelease), &
+            & new_unittest("prerelease-order", test_prerelease_order), &
+            & new_unittest("prerelease-match", test_prerelease_match), &
+            & new_unittest("build-metadata", test_build_metadata), &
             & new_unittest("invalid-empty", test_invalid_empty, should_fail=.true.), &
             & new_unittest("invalid-version1", test_invalid_version1, should_fail=.true.), &
             & new_unittest("invalid-version2", test_invalid_version2, should_fail=.true.), &
             & new_unittest("invalid-version3", test_invalid_version3, should_fail=.true.), &
-            & new_unittest("invalid-overflow", test_invalid_overflow, should_fail=.true.)]
+            & new_unittest("invalid-overflow", test_invalid_overflow, should_fail=.true.), &
+            & new_unittest("invalid-suffixes", test_invalid_suffixes)]
 
     end subroutine collect_versioning
 
@@ -439,6 +444,136 @@ contains
     end subroutine test_valid_string
 
 
+    !> Versions with pre-release identifiers and build metadata are read and preserved
+    subroutine test_valid_prerelease(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        character(len=*), parameter :: versions(*) = [character(len=32) :: &
+            & "1.0.0-alpha", "4.0.0-alpha.1", "1.0.0-0.3.7", "1.0.0-x.7.z.92", &
+            & "1.0.0-x-y-z.--", "1.0.0-alpha+001", "1.0.0-beta+exp.sha.5114f85", "2.1-rc.1", &
+            & "1.0.0+20130313144700", "0.1.0+dev", "1.0.0+a-b"]
+        type(version_t) :: version
+        integer :: ii
+
+        ! The first eight versions are pre-releases
+        do ii = 1, size(versions)
+            call new_version(version, trim(versions(ii)), error)
+            if (allocated(error)) return
+
+            if (version%s() /= trim(versions(ii))) then
+                call test_failed(error, "Expected "//trim(versions(ii))//" but got "//version%s())
+                return
+            end if
+
+            if (version%is_prerelease() .neqv. ii <= 8) then
+                call test_failed(error, "Wrong pre-release status for "//trim(versions(ii)))
+                return
+            end if
+        end do
+
+    end subroutine test_valid_prerelease
+
+
+    !> Pre-releases are ordered as in section 11 of the semantic versioning specification
+    subroutine test_prerelease_order(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        !> In increasing order
+        character(len=*), parameter :: versions(*) = [character(len=32) :: &
+            & "0.9.9", "1.0.0-1", "1.0.0-9", "1.0.0-10", "1.0.0-20261224120000", "1.0.0-alpha", &
+            & "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", &
+            & "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.0.1-alpha", "1.0.1"]
+        type(version_t) :: v1, v2
+        integer :: ii, jj
+
+        do ii = 1, size(versions)
+            call new_version(v1, trim(versions(ii)), error)
+            if (allocated(error)) return
+            do jj = 1, size(versions)
+                call new_version(v2, trim(versions(jj)), error)
+                if (allocated(error)) return
+
+                if (any([v1 < v2, v1 > v2, v1 == v2, v1 /= v2, v1 <= v2, v1 >= v2] .neqv. &
+                    & [ii < jj, ii > jj, ii == jj, ii /= jj, ii <= jj, ii >= jj])) then
+                    call test_failed(error, "Wrong order of "//v1%s()//" and "//v2%s())
+                    return
+                end if
+            end do
+        end do
+
+    end subroutine test_prerelease_order
+
+
+    !> A pre-release of the next version does not match a constraint on the current one
+    subroutine test_prerelease_match(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(version_t) :: v1, v2
+
+        call new_version(v2, "1.0", error)
+        if (allocated(error)) return
+
+        call new_version(v1, "1.0.5-alpha", error)
+        if (allocated(error)) return
+        if (.not. (v1 .match. v2)) then
+            call test_failed(error, "Expected 1.0.5-alpha to match 1.0")
+            return
+        end if
+
+        call new_version(v1, "1.1.0-alpha", error)
+        if (allocated(error)) return
+        if (v1 .match. v2) then
+            call test_failed(error, "Expected 1.1.0-alpha not to match 1.0")
+            return
+        end if
+
+        call new_version(v1, "1.0.0-alpha", error)
+        if (allocated(error)) return
+        if (v1 .match. v2) then
+            call test_failed(error, "Expected 1.0.0-alpha not to match 1.0")
+        end if
+
+    end subroutine test_prerelease_match
+
+
+    !> Build metadata does not affect the order, but tells two versions apart
+    subroutine test_build_metadata(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(version_t) :: v1, v2, v3
+
+        call new_version(v1, "1.0.0+1", error)
+        if (allocated(error)) return
+        call new_version(v2, "1.0.0+2", error)
+        if (allocated(error)) return
+        call new_version(v3, "1.0+1", error)
+        if (allocated(error)) return
+
+        if (v1 > v2 .or. v1 < v2) then
+            call test_failed(error, "Build metadata should not affect the order of versions")
+            return
+        end if
+
+        if (v1 == v2 .or. .not.(v1 /= v2)) then
+            call test_failed(error, "Versions with different build metadata should not be equal")
+            return
+        end if
+
+        if (v1 /= v3) then
+            call test_failed(error, "Expected 1.0.0+1 and 1.0+1 to be equal")
+        end if
+
+    end subroutine test_build_metadata
+
+
     !> Empty string does not represent a version
     subroutine test_invalid_empty(error)
 
@@ -502,6 +637,31 @@ contains
         call new_version(version, "0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0", error)
 
     end subroutine test_invalid_overflow
+
+
+    !> Invalid pre-release identifiers and build metadata are rejected
+    subroutine test_invalid_suffixes(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        character(len=*), parameter :: versions(*) = [character(len=32) :: &
+            & "1.0.0-", "1.0.0+", "1.0.0-+dev", "1.0.0-alpha.", "1.0.0-.alpha", "1.0.0-a..b", &
+            & "1.0.0-alpha_1", "1.0.0-01", "1.0.0-alpha.00", "1.0.0+a+b", "1.0.0+a..b", &
+            & "1.0.-alpha", "-alpha", "+dev", "1.0.0.0-alpha", "0.4.3a1"]
+        type(version_t) :: version
+        integer :: ii
+
+        do ii = 1, size(versions)
+            call new_version(version, trim(versions(ii)), error)
+            if (.not.allocated(error)) then
+                call test_failed(error, "Expected "//trim(versions(ii))//" to be rejected")
+                return
+            end if
+            deallocate(error)
+        end do
+
+    end subroutine test_invalid_suffixes
 
 
 end module test_versioning
