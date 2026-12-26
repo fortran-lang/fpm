@@ -64,6 +64,7 @@ contains
             & new_unittest("conditional-if-defined-indented", test_conditional_if_defined_indented), &
             & new_unittest("conditional-macro-comparison", test_conditional_macro_comparison), &
             & new_unittest("define-without-trailing-space", test_define_no_trailing_space), &
+            & new_unittest("undef-macro", test_undef_macro), &
             & new_unittest("macro-case-sensitivity", test_macro_case_sensitivity), &
             & new_unittest("if-macro-truthy", test_if_macro_truthy), &
             & new_unittest("if-macro-truthy-from-define", test_if_macro_truthy_from_define) &
@@ -2625,6 +2626,44 @@ contains
         end if
 
     end subroutine test_if_macro_truthy_from_define
+
+    !> #undef removes both source and configured macros from dependency scanning
+    subroutine test_undef_macro(error)
+        type(error_t), allocatable, intent(out) :: error
+        integer :: unit
+        character(:), allocatable :: temp_file
+        type(srcfile_t), allocatable :: f_source
+        type(preprocess_config_t) :: cpp_config
+
+        allocate(temp_file, source=get_temp_filename())
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') &
+            & '#define OPTIONAL 1', &
+            & '#undef OPTIONAL', &
+            & '#undef CONFIGURED', &
+            & 'program test', &
+            & '#ifdef OPTIONAL', &
+            & '  use absent_source_module', &
+            & '#endif', &
+            & '#ifdef CONFIGURED', &
+            & '  use absent_config_module', &
+            & '#endif', &
+            & '#ifndef OPTIONAL', &
+            & '  use present_module', &
+            & '#endif', &
+            & 'end program test'
+        close(unit)
+
+        call cpp_config%new([string_t('CONFIGURED=1')])
+        f_source = parse_f_source(temp_file, error, preprocess=cpp_config)
+        if (allocated(error)) return
+
+        if (('absent_source_module' .in. f_source%modules_used) .or. &
+            & ('absent_config_module' .in. f_source%modules_used) .or. &
+            & .not. ('present_module' .in. f_source%modules_used)) then
+            call test_failed(error, '#undef did not update the active macros')
+        end if
+    end subroutine test_undef_macro
 
 
 end module test_source_parsing
