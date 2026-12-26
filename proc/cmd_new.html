@@ -92,7 +92,7 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 2.2% of total for procedures.">169 statements</a>
+                 title=" 2.2% of total for procedures.">172 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
@@ -164,8 +164,7 @@
     
 
     <p>TOP DIRECTORY NAME PROCESSING
-see if requested new directory already exists and process appropriately
-temporarily change to new directory as a test. NB: System dependent</p>
+see if requested new directory already exists and process appropriately</p>
 
 
     <h3>Arguments</h3>
@@ -181,7 +180,7 @@ temporarily change to new directory as a test. NB: System dependent</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-settings~3"></span>
+              <span class="anchor" id="variable-settings~17"></span>
               type(fpm_new_settings),
             </td>
 <td>intent(in)</td>
@@ -237,8 +236,6 @@ temporarily change to new directory as a test. NB: System dependent</p>
 <span class="w">        </span><span class="k">call </span><span class="n">mkdir</span><span class="p">(</span><span class="n">settings</span><span class="p">%</span><span class="n">name</span><span class="p">)</span>
 <span class="w">    </span><span class="k">endif</span>
 
-<span class="w">    </span><span class="c">!&gt; temporarily change to new directory as a test. NB: System dependent</span>
-<span class="w">    </span><span class="k">call </span><span class="n">run</span><span class="p">(</span><span class="s1">'cd '</span><span class="o">//</span><span class="n">settings</span><span class="p">%</span><span class="n">name</span><span class="p">)</span>
 <span class="w">    </span><span class="c">! NOTE: need some system routines to handle filenames like "."</span>
 <span class="w">    </span><span class="c">! like realpath() or getcwd().</span>
 <span class="w">    </span><span class="n">bname</span><span class="o">=</span><span class="n">basename</span><span class="p">(</span><span class="n">settings</span><span class="p">%</span><span class="n">name</span><span class="p">)</span>
@@ -750,8 +747,13 @@ temporarily change to new directory as a test. NB: System dependent</p>
 <span class="w">    </span><span class="k">endif</span>
 <span class="w">    </span><span class="c">! assumes git(1) is installed and in path</span>
 <span class="w">    </span><span class="k">if</span><span class="p">(</span><span class="n">which</span><span class="p">(</span><span class="s1">'git'</span><span class="p">)</span><span class="o">/=</span><span class="s1">''</span><span class="p">)</span><span class="k">then</span>
-<span class="k">      call </span><span class="n">run</span><span class="p">(</span><span class="s1">'git init '</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="n">settings</span><span class="p">%</span><span class="n">name</span><span class="p">)</span>
-<span class="w">    </span><span class="k">endif</span>
+<span class="w">      </span><span class="c">! Quote the path, so that the shell passes it as one argument</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">os_is_unix</span><span class="p">())</span><span class="w"> </span><span class="k">then</span>
+<span class="k">        call </span><span class="n">run</span><span class="p">(</span><span class="s1">'git init '</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="n">sh_quote</span><span class="p">(</span><span class="nb">trim</span><span class="p">(</span><span class="n">settings</span><span class="p">%</span><span class="n">name</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">else</span>
+<span class="k">        call </span><span class="n">run</span><span class="p">(</span><span class="s1">'git init '</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="n">ms_quote</span><span class="p">(</span><span class="nb">trim</span><span class="p">(</span><span class="n">settings</span><span class="p">%</span><span class="n">name</span><span class="p">),</span><span class="w"> </span><span class="n">for_cmd</span><span class="o">=</span><span class="p">.</span><span class="n">true</span><span class="p">.))</span>
+<span class="w">      </span><span class="k">endif</span>
+<span class="k">    endif</span>
 <span class="k">contains</span>
 
 <span class="k">function </span><span class="n">git_metadata</span><span class="p">(</span><span class="n">what</span><span class="p">)</span><span class="w"> </span><span class="k">result</span><span class="p">(</span><span class="n">returned</span><span class="p">)</span>
@@ -897,7 +899,7 @@ temporarily change to new directory as a test. NB: System dependent</p>
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-26 10:05 +0000             </p>
+ on 2026-12-26 11:20 +0000             </p>
           </div>
         </div>
         <br>

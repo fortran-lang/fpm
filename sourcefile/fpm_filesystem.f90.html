@@ -92,7 +92,7 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 5.0% of total for source files.">937 statements</a>
+                 title=" 5.0% of total for source files.">938 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
@@ -184,7 +184,7 @@
 <a id="ln-11" name="ln-11" href="#ln-11"></a><span class="w">        </span><span class="n">str_begins_with_str</span><span class="p">,</span><span class="w"> </span><span class="n">string_cat</span><span class="p">,</span><span class="w"> </span><span class="n">str</span>
 <a id="ln-12" name="ln-12" href="#ln-12"></a><span class="w">    </span><span class="k">use </span><span class="nb">iso_c_binding</span><span class="p">,</span><span class="w"> </span><span class="k">only</span><span class="p">:</span><span class="w"> </span><span class="kt">c_char</span><span class="p">,</span><span class="w"> </span><span class="kt">c_ptr</span><span class="p">,</span><span class="w"> </span><span class="kt">c_int</span><span class="p">,</span><span class="w"> </span><span class="nb">c_null_char</span><span class="p">,</span><span class="w"> </span><span class="nb">c_associated</span><span class="p">,</span><span class="w"> </span><span class="nb">c_f_pointer</span>
 <a id="ln-13" name="ln-13" href="#ln-13"></a><span class="nb">    </span><span class="k">use </span><span class="n">fpm_error</span><span class="p">,</span><span class="w"> </span><span class="k">only</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">fpm_stop</span><span class="p">,</span><span class="w"> </span><span class="n">error_t</span><span class="p">,</span><span class="w"> </span><span class="n">fatal_error</span>
-<a id="ln-14" name="ln-14" href="#ln-14"></a><span class="w">    </span><span class="k">use </span><span class="n">shlex_module</span><span class="p">,</span><span class="w"> </span><span class="k">only</span><span class="p">:</span><span class="w"> </span><span class="n">sh_split</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">split</span><span class="p">,</span><span class="w"> </span><span class="n">ms_split</span><span class="p">,</span><span class="w"> </span><span class="n">quote</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">ms_quote</span>
+<a id="ln-14" name="ln-14" href="#ln-14"></a><span class="w">    </span><span class="k">use </span><span class="n">shlex_module</span><span class="p">,</span><span class="w"> </span><span class="k">only</span><span class="p">:</span><span class="w"> </span><span class="n">sh_split</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">split</span><span class="p">,</span><span class="w"> </span><span class="n">ms_split</span><span class="p">,</span><span class="w"> </span><span class="n">ms_quote</span><span class="p">,</span><span class="w"> </span><span class="n">sh_quote</span>
 <a id="ln-15" name="ln-15" href="#ln-15"></a><span class="w">    </span><span class="k">implicit none</span>
 <a id="ln-16" name="ln-16" href="#ln-16"></a><span class="k">    private</span>
 <a id="ln-17" name="ln-17" href="#ln-17"></a><span class="k">    public</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">basename</span><span class="p">,</span><span class="w"> </span><span class="n">canon_path</span><span class="p">,</span><span class="w"> </span><span class="n">dirname</span><span class="p">,</span><span class="w"> </span><span class="n">is_dir</span><span class="p">,</span><span class="w"> </span><span class="n">join_path</span><span class="p">,</span><span class="w"> </span><span class="n">number_of_rows</span><span class="p">,</span><span class="w"> </span><span class="n">list_files</span><span class="p">,</span><span class="w"> </span><span class="n">get_local_prefix</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
@@ -418,7 +418,7 @@
 <a id="ln-245" name="ln-245" href="#ln-245"></a><span class="s1">        is_dir = c_is_dir(dir(1:len_trim(dir))//c_null_char) /= 0</span>
 <a id="ln-246" name="ln-246" href="#ln-246"></a><span class="s1">        return</span>
 <a id="ln-247" name="ln-247" href="#ln-247"></a><span class="s1">#else</span>
-<a id="ln-248" name="ln-248" href="#ln-248"></a><span class="s1">        call run( "test -d " // quote(trim(dir)) , &amp;</span>
+<a id="ln-248" name="ln-248" href="#ln-248"></a><span class="s1">        call run( "test -d " // sh_quote(trim(dir)) , &amp;</span>
 <a id="ln-249" name="ln-249" href="#ln-249"></a><span class="s1">                &amp; exitstat=stat,echo=.false.,verbose=.false.)</span>
 <a id="ln-250" name="ln-250" href="#ln-250"></a><span class="s1">#endif</span>
 <a id="ln-251" name="ln-251" href="#ln-251"></a>
@@ -712,14 +712,14 @@
 <a id="ln-539" name="ln-539" href="#ln-539"></a><span class="s2">#ifndef FPM_BOOTSTRAP</span>
 <a id="ln-540" name="ln-540" href="#ln-540"></a><span class="s2">            echo_local = .true.</span>
 <a id="ln-541" name="ln-541" href="#ln-541"></a><span class="s2">            if (present(echo)) echo_local = echo</span>
-<a id="ln-542" name="ln-542" href="#ln-542"></a><span class="s2">            if (echo_local) print '(a)', ' + mkdir -p ' // dir</span>
+<a id="ln-542" name="ln-542" href="#ln-542"></a><span class="s2">            if (echo_local) print '(a)', ' + mkdir -p ' // sh_quote(trim(dir))</span>
 <a id="ln-543" name="ln-543" href="#ln-543"></a><span class="s2">            stat = c_mkdir_p(dir(1:len_trim(dir))//c_null_char)</span>
 <a id="ln-544" name="ln-544" href="#ln-544"></a><span class="s2">#else</span>
-<a id="ln-545" name="ln-545" href="#ln-545"></a><span class="s2">            call run('mkdir -p ' // dir, exitstat=stat,echo=echo,verbose=.false.)</span>
+<a id="ln-545" name="ln-545" href="#ln-545"></a><span class="s2">            call run('mkdir -p ' // sh_quote(trim(dir)), exitstat=stat,echo=echo,verbose=.false.)</span>
 <a id="ln-546" name="ln-546" href="#ln-546"></a><span class="s2">#endif</span>
 <a id="ln-547" name="ln-547" href="#ln-547"></a>
 <a id="ln-548" name="ln-548" href="#ln-548"></a><span class="s2">        case (OS_WINDOWS)</span>
-<a id="ln-549" name="ln-549" href="#ln-549"></a><span class="s2">            call run("</span><span class="n">mkdir</span><span class="w"> </span><span class="s2">" // windows_path(dir), &amp;</span>
+<a id="ln-549" name="ln-549" href="#ln-549"></a><span class="s2">            call run("</span><span class="n">mkdir</span><span class="w"> </span><span class="s2">" // ms_quote(windows_path(trim(dir)), for_cmd=.true.), &amp;</span>
 <a id="ln-550" name="ln-550" href="#ln-550"></a><span class="s2">                    &amp; echo=echo, exitstat=stat,verbose=.false.)</span>
 <a id="ln-551" name="ln-551" href="#ln-551"></a>
 <a id="ln-552" name="ln-552" href="#ln-552"></a><span class="s2">    end select</span>
@@ -1567,195 +1567,199 @@
 <a id="ln-1394" name="ln-1394" href="#ln-1394"></a><span class="s2">    character(len=*), intent(in) :: dir</span>
 <a id="ln-1395" name="ln-1395" href="#ln-1395"></a><span class="s2">    logical, intent(in), optional :: echo</span>
 <a id="ln-1396" name="ln-1396" href="#ln-1396"></a>
-<a id="ln-1397" name="ln-1397" href="#ln-1397"></a><span class="s2">    if (is_unix) then</span>
-<a id="ln-1398" name="ln-1398" href="#ln-1398"></a><span class="s2">        call run('rm -rf ' // dir, echo=echo,verbose=.false.)</span>
-<a id="ln-1399" name="ln-1399" href="#ln-1399"></a><span class="s2">    else</span>
-<a id="ln-1400" name="ln-1400" href="#ln-1400"></a><span class="s2">        call run('rmdir /s/q ' // dir, echo=echo,verbose=.false.)</span>
-<a id="ln-1401" name="ln-1401" href="#ln-1401"></a><span class="s2">    end if</span>
-<a id="ln-1402" name="ln-1402" href="#ln-1402"></a>
-<a id="ln-1403" name="ln-1403" href="#ln-1403"></a><span class="s2">end subroutine os_delete_dir</span>
-<a id="ln-1404" name="ln-1404" href="#ln-1404"></a>
-<a id="ln-1405" name="ln-1405" href="#ln-1405"></a><span class="s2">    !&gt; Determine the path prefix to the local folder. Used for installation, registry etc.</span>
-<a id="ln-1406" name="ln-1406" href="#ln-1406"></a><span class="s2">    function get_local_prefix(os) result(prefix)</span>
-<a id="ln-1407" name="ln-1407" href="#ln-1407"></a><span class="s2">        !&gt; Installation prefix</span>
-<a id="ln-1408" name="ln-1408" href="#ln-1408"></a><span class="s2">        character(len=:), allocatable :: prefix</span>
-<a id="ln-1409" name="ln-1409" href="#ln-1409"></a><span class="s2">        !&gt; Platform identifier</span>
-<a id="ln-1410" name="ln-1410" href="#ln-1410"></a><span class="s2">        integer, intent(in), optional :: os</span>
-<a id="ln-1411" name="ln-1411" href="#ln-1411"></a>
-<a id="ln-1412" name="ln-1412" href="#ln-1412"></a><span class="s2">        !&gt; Default installation prefix on Unix platforms</span>
-<a id="ln-1413" name="ln-1413" href="#ln-1413"></a><span class="s2">        character(len=*), parameter :: default_prefix_unix = "</span><span class="o">/</span><span class="n">usr</span><span class="o">/</span><span class="n">local</span><span class="s2">"</span>
-<a id="ln-1414" name="ln-1414" href="#ln-1414"></a><span class="s2">        !&gt; Default installation prefix on Windows platforms</span>
-<a id="ln-1415" name="ln-1415" href="#ln-1415"></a><span class="s2">        character(len=*), parameter :: default_prefix_win = "</span><span class="n">C</span><span class="p">:</span><span class="err">\</span><span class="s2">"</span>
-<a id="ln-1416" name="ln-1416" href="#ln-1416"></a>
-<a id="ln-1417" name="ln-1417" href="#ln-1417"></a><span class="s2">        character(len=:), allocatable :: home</span>
-<a id="ln-1418" name="ln-1418" href="#ln-1418"></a>
-<a id="ln-1419" name="ln-1419" href="#ln-1419"></a><span class="s2">        if (os_is_unix(os)) then</span>
-<a id="ln-1420" name="ln-1420" href="#ln-1420"></a><span class="s2">            home=get_env('HOME','')</span>
-<a id="ln-1421" name="ln-1421" href="#ln-1421"></a><span class="s2">            if (home /= '' ) then</span>
-<a id="ln-1422" name="ln-1422" href="#ln-1422"></a><span class="s2">                prefix = join_path(home, "</span><span class="p">.</span><span class="n">local</span><span class="s2">")</span>
-<a id="ln-1423" name="ln-1423" href="#ln-1423"></a><span class="s2">            else</span>
-<a id="ln-1424" name="ln-1424" href="#ln-1424"></a><span class="s2">                prefix = default_prefix_unix</span>
-<a id="ln-1425" name="ln-1425" href="#ln-1425"></a><span class="s2">            end if</span>
-<a id="ln-1426" name="ln-1426" href="#ln-1426"></a><span class="s2">        else</span>
-<a id="ln-1427" name="ln-1427" href="#ln-1427"></a><span class="s2">            home=get_env('APPDATA','')</span>
-<a id="ln-1428" name="ln-1428" href="#ln-1428"></a><span class="s2">            if (home /= '' ) then</span>
-<a id="ln-1429" name="ln-1429" href="#ln-1429"></a><span class="s2">                prefix = join_path(home, "</span><span class="n">local</span><span class="s2">")</span>
-<a id="ln-1430" name="ln-1430" href="#ln-1430"></a><span class="s2">            else</span>
-<a id="ln-1431" name="ln-1431" href="#ln-1431"></a><span class="s2">                prefix = default_prefix_win</span>
-<a id="ln-1432" name="ln-1432" href="#ln-1432"></a><span class="s2">            end if</span>
-<a id="ln-1433" name="ln-1433" href="#ln-1433"></a><span class="s2">        end if</span>
-<a id="ln-1434" name="ln-1434" href="#ln-1434"></a>
-<a id="ln-1435" name="ln-1435" href="#ln-1435"></a><span class="s2">    end function get_local_prefix</span>
-<a id="ln-1436" name="ln-1436" href="#ln-1436"></a>
-<a id="ln-1437" name="ln-1437" href="#ln-1437"></a><span class="s2">    !&gt; Returns .true. if provided path is absolute.</span>
-<a id="ln-1438" name="ln-1438" href="#ln-1438"></a><span class="s2">    !&gt;</span>
-<a id="ln-1439" name="ln-1439" href="#ln-1439"></a><span class="s2">    !&gt; `~` not treated as absolute.</span>
-<a id="ln-1440" name="ln-1440" href="#ln-1440"></a><span class="s2">    logical function is_absolute_path(path, is_unix)</span>
-<a id="ln-1441" name="ln-1441" href="#ln-1441"></a><span class="s2">        character(len=*), intent(in) :: path</span>
-<a id="ln-1442" name="ln-1442" href="#ln-1442"></a><span class="s2">        logical, optional, intent(in):: is_unix</span>
-<a id="ln-1443" name="ln-1443" href="#ln-1443"></a><span class="s2">        character(len=*), parameter :: letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'</span>
-<a id="ln-1444" name="ln-1444" href="#ln-1444"></a><span class="s2">        logical :: is_unix_os</span>
-<a id="ln-1445" name="ln-1445" href="#ln-1445"></a>
-<a id="ln-1446" name="ln-1446" href="#ln-1446"></a><span class="s2">        if (present(is_unix)) then</span>
-<a id="ln-1447" name="ln-1447" href="#ln-1447"></a><span class="s2">            is_unix_os = is_unix</span>
-<a id="ln-1448" name="ln-1448" href="#ln-1448"></a><span class="s2">        else</span>
-<a id="ln-1449" name="ln-1449" href="#ln-1449"></a><span class="s2">            is_unix_os = os_is_unix()</span>
-<a id="ln-1450" name="ln-1450" href="#ln-1450"></a><span class="s2">        end if</span>
-<a id="ln-1451" name="ln-1451" href="#ln-1451"></a>
-<a id="ln-1452" name="ln-1452" href="#ln-1452"></a><span class="s2">        if (is_unix_os) then</span>
-<a id="ln-1453" name="ln-1453" href="#ln-1453"></a><span class="s2">            is_absolute_path = index(path, '/') == 1</span>
-<a id="ln-1454" name="ln-1454" href="#ln-1454"></a><span class="s2">        else</span>
-<a id="ln-1455" name="ln-1455" href="#ln-1455"></a><span class="s2">            if (len(path) &lt; 2) then</span>
-<a id="ln-1456" name="ln-1456" href="#ln-1456"></a><span class="s2">                is_absolute_path = .false.</span>
-<a id="ln-1457" name="ln-1457" href="#ln-1457"></a><span class="s2">                return</span>
-<a id="ln-1458" name="ln-1458" href="#ln-1458"></a><span class="s2">            end if</span>
-<a id="ln-1459" name="ln-1459" href="#ln-1459"></a>
-<a id="ln-1460" name="ln-1460" href="#ln-1460"></a><span class="s2">            is_absolute_path = index(letters, path(1:1)) /= 0 .and. path(2:2) == ':'</span>
-<a id="ln-1461" name="ln-1461" href="#ln-1461"></a><span class="s2">        end if</span>
-<a id="ln-1462" name="ln-1462" href="#ln-1462"></a>
-<a id="ln-1463" name="ln-1463" href="#ln-1463"></a><span class="s2">    end function is_absolute_path</span>
-<a id="ln-1464" name="ln-1464" href="#ln-1464"></a>
-<a id="ln-1465" name="ln-1465" href="#ln-1465"></a><span class="s2">    !&gt; Get the HOME directory on Unix and the %USERPROFILE% directory on Windows.</span>
-<a id="ln-1466" name="ln-1466" href="#ln-1466"></a><span class="s2">    subroutine get_home(home, error)</span>
-<a id="ln-1467" name="ln-1467" href="#ln-1467"></a><span class="s2">        character(len=:), allocatable, intent(out) :: home</span>
-<a id="ln-1468" name="ln-1468" href="#ln-1468"></a><span class="s2">        type(error_t), allocatable, intent(out) :: error</span>
-<a id="ln-1469" name="ln-1469" href="#ln-1469"></a>
-<a id="ln-1470" name="ln-1470" href="#ln-1470"></a><span class="s2">        if (os_is_unix()) then</span>
-<a id="ln-1471" name="ln-1471" href="#ln-1471"></a><span class="s2">            home=get_env('HOME','')</span>
-<a id="ln-1472" name="ln-1472" href="#ln-1472"></a><span class="s2">            if ( home == '' ) then</span>
-<a id="ln-1473" name="ln-1473" href="#ln-1473"></a><span class="s2">                call fatal_error(error, "</span><span class="n">Couldn</span><span class="s1">'t retrieve '</span><span class="n">HOME</span><span class="s1">' variable")</span>
-<a id="ln-1474" name="ln-1474" href="#ln-1474"></a><span class="s1">                return</span>
-<a id="ln-1475" name="ln-1475" href="#ln-1475"></a><span class="s1">            end if</span>
-<a id="ln-1476" name="ln-1476" href="#ln-1476"></a><span class="s1">        else</span>
-<a id="ln-1477" name="ln-1477" href="#ln-1477"></a><span class="s1">            home=get_env('</span><span class="n">USERPROFILE</span><span class="s1">','')</span>
-<a id="ln-1478" name="ln-1478" href="#ln-1478"></a><span class="s1">            if ( home == '' ) then</span>
-<a id="ln-1479" name="ln-1479" href="#ln-1479"></a><span class="s1">                call fatal_error(error, "Couldn'</span><span class="n">t</span><span class="w"> </span><span class="n">retrieve</span><span class="w"> </span><span class="s1">'%USERPROFILE%'</span><span class="w"> </span><span class="n">variable</span><span class="s2">")</span>
-<a id="ln-1480" name="ln-1480" href="#ln-1480"></a><span class="s2">                return</span>
-<a id="ln-1481" name="ln-1481" href="#ln-1481"></a><span class="s2">            end if</span>
-<a id="ln-1482" name="ln-1482" href="#ln-1482"></a><span class="s2">        end if</span>
-<a id="ln-1483" name="ln-1483" href="#ln-1483"></a><span class="s2">    end subroutine get_home</span>
-<a id="ln-1484" name="ln-1484" href="#ln-1484"></a>
-<a id="ln-1485" name="ln-1485" href="#ln-1485"></a><span class="s2">    !&gt; Execute command line and return output as a string.</span>
-<a id="ln-1486" name="ln-1486" href="#ln-1486"></a><span class="s2">    subroutine execute_and_read_output(cmd, output, error, verbose)</span>
-<a id="ln-1487" name="ln-1487" href="#ln-1487"></a><span class="s2">        !&gt; Command to execute.</span>
-<a id="ln-1488" name="ln-1488" href="#ln-1488"></a><span class="s2">        character(len=*), intent(in) :: cmd</span>
-<a id="ln-1489" name="ln-1489" href="#ln-1489"></a><span class="s2">        !&gt; Command line output.</span>
-<a id="ln-1490" name="ln-1490" href="#ln-1490"></a><span class="s2">        character(len=:), allocatable, intent(out) :: output</span>
-<a id="ln-1491" name="ln-1491" href="#ln-1491"></a><span class="s2">        !&gt; Error to handle.</span>
-<a id="ln-1492" name="ln-1492" href="#ln-1492"></a><span class="s2">        type(error_t), allocatable, intent(out) :: error</span>
-<a id="ln-1493" name="ln-1493" href="#ln-1493"></a><span class="s2">        !&gt; Print additional information if true.</span>
-<a id="ln-1494" name="ln-1494" href="#ln-1494"></a><span class="s2">        logical, intent(in), optional :: verbose</span>
-<a id="ln-1495" name="ln-1495" href="#ln-1495"></a>
-<a id="ln-1496" name="ln-1496" href="#ln-1496"></a><span class="s2">        integer :: exitstat, unit, stat</span>
-<a id="ln-1497" name="ln-1497" href="#ln-1497"></a><span class="s2">        character(len=:), allocatable :: cmdmsg, tmp_file, output_line</span>
-<a id="ln-1498" name="ln-1498" href="#ln-1498"></a><span class="s2">        logical :: is_verbose</span>
+<a id="ln-1397" name="ln-1397" href="#ln-1397"></a><span class="s2">    ! Nothing to delete: a quoted empty path would be an error</span>
+<a id="ln-1398" name="ln-1398" href="#ln-1398"></a><span class="s2">    if (len_trim(dir) == 0) return</span>
+<a id="ln-1399" name="ln-1399" href="#ln-1399"></a>
+<a id="ln-1400" name="ln-1400" href="#ln-1400"></a><span class="s2">    ! Quote the path, so that the shell passes it as one argument</span>
+<a id="ln-1401" name="ln-1401" href="#ln-1401"></a><span class="s2">    if (is_unix) then</span>
+<a id="ln-1402" name="ln-1402" href="#ln-1402"></a><span class="s2">        call run('rm -rf ' // sh_quote(trim(dir)), echo=echo,verbose=.false.)</span>
+<a id="ln-1403" name="ln-1403" href="#ln-1403"></a><span class="s2">    else</span>
+<a id="ln-1404" name="ln-1404" href="#ln-1404"></a><span class="s2">        call run('rmdir /s/q ' // ms_quote(trim(dir), for_cmd=.true.), echo=echo,verbose=.false.)</span>
+<a id="ln-1405" name="ln-1405" href="#ln-1405"></a><span class="s2">    end if</span>
+<a id="ln-1406" name="ln-1406" href="#ln-1406"></a>
+<a id="ln-1407" name="ln-1407" href="#ln-1407"></a><span class="s2">end subroutine os_delete_dir</span>
+<a id="ln-1408" name="ln-1408" href="#ln-1408"></a>
+<a id="ln-1409" name="ln-1409" href="#ln-1409"></a><span class="s2">    !&gt; Determine the path prefix to the local folder. Used for installation, registry etc.</span>
+<a id="ln-1410" name="ln-1410" href="#ln-1410"></a><span class="s2">    function get_local_prefix(os) result(prefix)</span>
+<a id="ln-1411" name="ln-1411" href="#ln-1411"></a><span class="s2">        !&gt; Installation prefix</span>
+<a id="ln-1412" name="ln-1412" href="#ln-1412"></a><span class="s2">        character(len=:), allocatable :: prefix</span>
+<a id="ln-1413" name="ln-1413" href="#ln-1413"></a><span class="s2">        !&gt; Platform identifier</span>
+<a id="ln-1414" name="ln-1414" href="#ln-1414"></a><span class="s2">        integer, intent(in), optional :: os</span>
+<a id="ln-1415" name="ln-1415" href="#ln-1415"></a>
+<a id="ln-1416" name="ln-1416" href="#ln-1416"></a><span class="s2">        !&gt; Default installation prefix on Unix platforms</span>
+<a id="ln-1417" name="ln-1417" href="#ln-1417"></a><span class="s2">        character(len=*), parameter :: default_prefix_unix = "</span><span class="o">/</span><span class="n">usr</span><span class="o">/</span><span class="n">local</span><span class="s2">"</span>
+<a id="ln-1418" name="ln-1418" href="#ln-1418"></a><span class="s2">        !&gt; Default installation prefix on Windows platforms</span>
+<a id="ln-1419" name="ln-1419" href="#ln-1419"></a><span class="s2">        character(len=*), parameter :: default_prefix_win = "</span><span class="n">C</span><span class="p">:</span><span class="err">\</span><span class="s2">"</span>
+<a id="ln-1420" name="ln-1420" href="#ln-1420"></a>
+<a id="ln-1421" name="ln-1421" href="#ln-1421"></a><span class="s2">        character(len=:), allocatable :: home</span>
+<a id="ln-1422" name="ln-1422" href="#ln-1422"></a>
+<a id="ln-1423" name="ln-1423" href="#ln-1423"></a><span class="s2">        if (os_is_unix(os)) then</span>
+<a id="ln-1424" name="ln-1424" href="#ln-1424"></a><span class="s2">            home=get_env('HOME','')</span>
+<a id="ln-1425" name="ln-1425" href="#ln-1425"></a><span class="s2">            if (home /= '' ) then</span>
+<a id="ln-1426" name="ln-1426" href="#ln-1426"></a><span class="s2">                prefix = join_path(home, "</span><span class="p">.</span><span class="n">local</span><span class="s2">")</span>
+<a id="ln-1427" name="ln-1427" href="#ln-1427"></a><span class="s2">            else</span>
+<a id="ln-1428" name="ln-1428" href="#ln-1428"></a><span class="s2">                prefix = default_prefix_unix</span>
+<a id="ln-1429" name="ln-1429" href="#ln-1429"></a><span class="s2">            end if</span>
+<a id="ln-1430" name="ln-1430" href="#ln-1430"></a><span class="s2">        else</span>
+<a id="ln-1431" name="ln-1431" href="#ln-1431"></a><span class="s2">            home=get_env('APPDATA','')</span>
+<a id="ln-1432" name="ln-1432" href="#ln-1432"></a><span class="s2">            if (home /= '' ) then</span>
+<a id="ln-1433" name="ln-1433" href="#ln-1433"></a><span class="s2">                prefix = join_path(home, "</span><span class="n">local</span><span class="s2">")</span>
+<a id="ln-1434" name="ln-1434" href="#ln-1434"></a><span class="s2">            else</span>
+<a id="ln-1435" name="ln-1435" href="#ln-1435"></a><span class="s2">                prefix = default_prefix_win</span>
+<a id="ln-1436" name="ln-1436" href="#ln-1436"></a><span class="s2">            end if</span>
+<a id="ln-1437" name="ln-1437" href="#ln-1437"></a><span class="s2">        end if</span>
+<a id="ln-1438" name="ln-1438" href="#ln-1438"></a>
+<a id="ln-1439" name="ln-1439" href="#ln-1439"></a><span class="s2">    end function get_local_prefix</span>
+<a id="ln-1440" name="ln-1440" href="#ln-1440"></a>
+<a id="ln-1441" name="ln-1441" href="#ln-1441"></a><span class="s2">    !&gt; Returns .true. if provided path is absolute.</span>
+<a id="ln-1442" name="ln-1442" href="#ln-1442"></a><span class="s2">    !&gt;</span>
+<a id="ln-1443" name="ln-1443" href="#ln-1443"></a><span class="s2">    !&gt; `~` not treated as absolute.</span>
+<a id="ln-1444" name="ln-1444" href="#ln-1444"></a><span class="s2">    logical function is_absolute_path(path, is_unix)</span>
+<a id="ln-1445" name="ln-1445" href="#ln-1445"></a><span class="s2">        character(len=*), intent(in) :: path</span>
+<a id="ln-1446" name="ln-1446" href="#ln-1446"></a><span class="s2">        logical, optional, intent(in):: is_unix</span>
+<a id="ln-1447" name="ln-1447" href="#ln-1447"></a><span class="s2">        character(len=*), parameter :: letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'</span>
+<a id="ln-1448" name="ln-1448" href="#ln-1448"></a><span class="s2">        logical :: is_unix_os</span>
+<a id="ln-1449" name="ln-1449" href="#ln-1449"></a>
+<a id="ln-1450" name="ln-1450" href="#ln-1450"></a><span class="s2">        if (present(is_unix)) then</span>
+<a id="ln-1451" name="ln-1451" href="#ln-1451"></a><span class="s2">            is_unix_os = is_unix</span>
+<a id="ln-1452" name="ln-1452" href="#ln-1452"></a><span class="s2">        else</span>
+<a id="ln-1453" name="ln-1453" href="#ln-1453"></a><span class="s2">            is_unix_os = os_is_unix()</span>
+<a id="ln-1454" name="ln-1454" href="#ln-1454"></a><span class="s2">        end if</span>
+<a id="ln-1455" name="ln-1455" href="#ln-1455"></a>
+<a id="ln-1456" name="ln-1456" href="#ln-1456"></a><span class="s2">        if (is_unix_os) then</span>
+<a id="ln-1457" name="ln-1457" href="#ln-1457"></a><span class="s2">            is_absolute_path = index(path, '/') == 1</span>
+<a id="ln-1458" name="ln-1458" href="#ln-1458"></a><span class="s2">        else</span>
+<a id="ln-1459" name="ln-1459" href="#ln-1459"></a><span class="s2">            if (len(path) &lt; 2) then</span>
+<a id="ln-1460" name="ln-1460" href="#ln-1460"></a><span class="s2">                is_absolute_path = .false.</span>
+<a id="ln-1461" name="ln-1461" href="#ln-1461"></a><span class="s2">                return</span>
+<a id="ln-1462" name="ln-1462" href="#ln-1462"></a><span class="s2">            end if</span>
+<a id="ln-1463" name="ln-1463" href="#ln-1463"></a>
+<a id="ln-1464" name="ln-1464" href="#ln-1464"></a><span class="s2">            is_absolute_path = index(letters, path(1:1)) /= 0 .and. path(2:2) == ':'</span>
+<a id="ln-1465" name="ln-1465" href="#ln-1465"></a><span class="s2">        end if</span>
+<a id="ln-1466" name="ln-1466" href="#ln-1466"></a>
+<a id="ln-1467" name="ln-1467" href="#ln-1467"></a><span class="s2">    end function is_absolute_path</span>
+<a id="ln-1468" name="ln-1468" href="#ln-1468"></a>
+<a id="ln-1469" name="ln-1469" href="#ln-1469"></a><span class="s2">    !&gt; Get the HOME directory on Unix and the %USERPROFILE% directory on Windows.</span>
+<a id="ln-1470" name="ln-1470" href="#ln-1470"></a><span class="s2">    subroutine get_home(home, error)</span>
+<a id="ln-1471" name="ln-1471" href="#ln-1471"></a><span class="s2">        character(len=:), allocatable, intent(out) :: home</span>
+<a id="ln-1472" name="ln-1472" href="#ln-1472"></a><span class="s2">        type(error_t), allocatable, intent(out) :: error</span>
+<a id="ln-1473" name="ln-1473" href="#ln-1473"></a>
+<a id="ln-1474" name="ln-1474" href="#ln-1474"></a><span class="s2">        if (os_is_unix()) then</span>
+<a id="ln-1475" name="ln-1475" href="#ln-1475"></a><span class="s2">            home=get_env('HOME','')</span>
+<a id="ln-1476" name="ln-1476" href="#ln-1476"></a><span class="s2">            if ( home == '' ) then</span>
+<a id="ln-1477" name="ln-1477" href="#ln-1477"></a><span class="s2">                call fatal_error(error, "</span><span class="n">Couldn</span><span class="s1">'t retrieve '</span><span class="n">HOME</span><span class="s1">' variable")</span>
+<a id="ln-1478" name="ln-1478" href="#ln-1478"></a><span class="s1">                return</span>
+<a id="ln-1479" name="ln-1479" href="#ln-1479"></a><span class="s1">            end if</span>
+<a id="ln-1480" name="ln-1480" href="#ln-1480"></a><span class="s1">        else</span>
+<a id="ln-1481" name="ln-1481" href="#ln-1481"></a><span class="s1">            home=get_env('</span><span class="n">USERPROFILE</span><span class="s1">','')</span>
+<a id="ln-1482" name="ln-1482" href="#ln-1482"></a><span class="s1">            if ( home == '' ) then</span>
+<a id="ln-1483" name="ln-1483" href="#ln-1483"></a><span class="s1">                call fatal_error(error, "Couldn'</span><span class="n">t</span><span class="w"> </span><span class="n">retrieve</span><span class="w"> </span><span class="s1">'%USERPROFILE%'</span><span class="w"> </span><span class="n">variable</span><span class="s2">")</span>
+<a id="ln-1484" name="ln-1484" href="#ln-1484"></a><span class="s2">                return</span>
+<a id="ln-1485" name="ln-1485" href="#ln-1485"></a><span class="s2">            end if</span>
+<a id="ln-1486" name="ln-1486" href="#ln-1486"></a><span class="s2">        end if</span>
+<a id="ln-1487" name="ln-1487" href="#ln-1487"></a><span class="s2">    end subroutine get_home</span>
+<a id="ln-1488" name="ln-1488" href="#ln-1488"></a>
+<a id="ln-1489" name="ln-1489" href="#ln-1489"></a><span class="s2">    !&gt; Execute command line and return output as a string.</span>
+<a id="ln-1490" name="ln-1490" href="#ln-1490"></a><span class="s2">    subroutine execute_and_read_output(cmd, output, error, verbose)</span>
+<a id="ln-1491" name="ln-1491" href="#ln-1491"></a><span class="s2">        !&gt; Command to execute.</span>
+<a id="ln-1492" name="ln-1492" href="#ln-1492"></a><span class="s2">        character(len=*), intent(in) :: cmd</span>
+<a id="ln-1493" name="ln-1493" href="#ln-1493"></a><span class="s2">        !&gt; Command line output.</span>
+<a id="ln-1494" name="ln-1494" href="#ln-1494"></a><span class="s2">        character(len=:), allocatable, intent(out) :: output</span>
+<a id="ln-1495" name="ln-1495" href="#ln-1495"></a><span class="s2">        !&gt; Error to handle.</span>
+<a id="ln-1496" name="ln-1496" href="#ln-1496"></a><span class="s2">        type(error_t), allocatable, intent(out) :: error</span>
+<a id="ln-1497" name="ln-1497" href="#ln-1497"></a><span class="s2">        !&gt; Print additional information if true.</span>
+<a id="ln-1498" name="ln-1498" href="#ln-1498"></a><span class="s2">        logical, intent(in), optional :: verbose</span>
 <a id="ln-1499" name="ln-1499" href="#ln-1499"></a>
-<a id="ln-1500" name="ln-1500" href="#ln-1500"></a><span class="s2">        if (present(verbose)) then</span>
-<a id="ln-1501" name="ln-1501" href="#ln-1501"></a><span class="s2">          is_verbose = verbose</span>
-<a id="ln-1502" name="ln-1502" href="#ln-1502"></a><span class="s2">        else</span>
-<a id="ln-1503" name="ln-1503" href="#ln-1503"></a><span class="s2">          is_verbose = .false.</span>
-<a id="ln-1504" name="ln-1504" href="#ln-1504"></a><span class="s2">        end if</span>
-<a id="ln-1505" name="ln-1505" href="#ln-1505"></a>
-<a id="ln-1506" name="ln-1506" href="#ln-1506"></a><span class="s2">        tmp_file = get_temp_filename()</span>
-<a id="ln-1507" name="ln-1507" href="#ln-1507"></a>
-<a id="ln-1508" name="ln-1508" href="#ln-1508"></a><span class="s2">        call run(cmd//' &gt; '//tmp_file, exitstat=exitstat, echo=is_verbose)</span>
-<a id="ln-1509" name="ln-1509" href="#ln-1509"></a><span class="s2">        if (exitstat /= 0) call fatal_error(error, '*run*: '//"</span><span class="n">Command</span><span class="w"> </span><span class="n">failed</span><span class="p">:</span><span class="w"> </span><span class="s1">'"//cmd//"'</span><span class="p">.</span><span class="w"> </span><span class="n">Message</span><span class="p">:</span><span class="w"> </span><span class="s1">'"//trim(cmdmsg)//"'</span><span class="p">.</span><span class="s2">")</span>
-<a id="ln-1510" name="ln-1510" href="#ln-1510"></a>
-<a id="ln-1511" name="ln-1511" href="#ln-1511"></a><span class="s2">        open(newunit=unit, file=tmp_file, action='read', status='old')</span>
-<a id="ln-1512" name="ln-1512" href="#ln-1512"></a><span class="s2">        output = ''</span>
-<a id="ln-1513" name="ln-1513" href="#ln-1513"></a><span class="s2">        do</span>
-<a id="ln-1514" name="ln-1514" href="#ln-1514"></a><span class="s2">           call getline(unit, output_line, stat)</span>
-<a id="ln-1515" name="ln-1515" href="#ln-1515"></a><span class="s2">           if (stat /= 0) exit</span>
-<a id="ln-1516" name="ln-1516" href="#ln-1516"></a><span class="s2">           output = output//output_line//' '</span>
-<a id="ln-1517" name="ln-1517" href="#ln-1517"></a><span class="s2">        end do</span>
-<a id="ln-1518" name="ln-1518" href="#ln-1518"></a><span class="s2">        if (is_verbose) print '(a)', ' '//output</span>
-<a id="ln-1519" name="ln-1519" href="#ln-1519"></a><span class="s2">        close(unit, status='delete')</span>
-<a id="ln-1520" name="ln-1520" href="#ln-1520"></a><span class="s2">    end</span>
-<a id="ln-1521" name="ln-1521" href="#ln-1521"></a>
-<a id="ln-1522" name="ln-1522" href="#ln-1522"></a><span class="s2">    !&gt; Ensure a windows path is converted to an 8.3 DOS path if it contains spaces</span>
-<a id="ln-1523" name="ln-1523" href="#ln-1523"></a><span class="s2">    function get_dos_path(path,error)</span>
-<a id="ln-1524" name="ln-1524" href="#ln-1524"></a><span class="s2">        character(len=*), intent(in) :: path</span>
-<a id="ln-1525" name="ln-1525" href="#ln-1525"></a><span class="s2">        type(error_t), allocatable, intent(out) :: error</span>
-<a id="ln-1526" name="ln-1526" href="#ln-1526"></a><span class="s2">        character(len=:), allocatable :: get_dos_path</span>
-<a id="ln-1527" name="ln-1527" href="#ln-1527"></a>
-<a id="ln-1528" name="ln-1528" href="#ln-1528"></a><span class="s2">        character(:), allocatable :: redirect,screen_output,line</span>
-<a id="ln-1529" name="ln-1529" href="#ln-1529"></a><span class="s2">        integer :: stat,cmdstat,iunit,last</span>
-<a id="ln-1530" name="ln-1530" href="#ln-1530"></a>
-<a id="ln-1531" name="ln-1531" href="#ln-1531"></a><span class="s2">        ! Non-Windows OS</span>
-<a id="ln-1532" name="ln-1532" href="#ln-1532"></a><span class="s2">        if (get_os_type()/=OS_WINDOWS) then</span>
-<a id="ln-1533" name="ln-1533" href="#ln-1533"></a><span class="s2">            get_dos_path = path</span>
-<a id="ln-1534" name="ln-1534" href="#ln-1534"></a><span class="s2">            return</span>
-<a id="ln-1535" name="ln-1535" href="#ln-1535"></a><span class="s2">        end if</span>
-<a id="ln-1536" name="ln-1536" href="#ln-1536"></a>
-<a id="ln-1537" name="ln-1537" href="#ln-1537"></a><span class="s2">        ! Trim path first</span>
-<a id="ln-1538" name="ln-1538" href="#ln-1538"></a><span class="s2">        get_dos_path = trim(path)</span>
-<a id="ln-1539" name="ln-1539" href="#ln-1539"></a>
-<a id="ln-1540" name="ln-1540" href="#ln-1540"></a><span class="s2">        !&gt; No need to convert if there are no spaces</span>
-<a id="ln-1541" name="ln-1541" href="#ln-1541"></a><span class="s2">        has_spaces: if (scan(get_dos_path,' ')&gt;0) then</span>
-<a id="ln-1542" name="ln-1542" href="#ln-1542"></a>
-<a id="ln-1543" name="ln-1543" href="#ln-1543"></a><span class="s2">            redirect = get_temp_filename()</span>
-<a id="ln-1544" name="ln-1544" href="#ln-1544"></a><span class="s2">            call execute_command_line('cmd /c for %A in ("</span><span class="s1">'//path//'</span><span class="err">"</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="err">@</span><span class="n">echo</span><span class="w"> </span><span class="p">%</span><span class="err">~</span><span class="n">sA</span><span class="w"> </span><span class="o">&gt;</span><span class="s1">'//redirect//'</span><span class="w"> </span><span class="mi">2</span><span class="o">&gt;</span><span class="p">&amp;</span><span class="mi">1</span><span class="s1">',&amp;</span>
-<a id="ln-1545" name="ln-1545" href="#ln-1545"></a><span class="s1">                                      exitstat=stat,cmdstat=cmdstat)</span>
+<a id="ln-1500" name="ln-1500" href="#ln-1500"></a><span class="s2">        integer :: exitstat, unit, stat</span>
+<a id="ln-1501" name="ln-1501" href="#ln-1501"></a><span class="s2">        character(len=:), allocatable :: cmdmsg, tmp_file, output_line</span>
+<a id="ln-1502" name="ln-1502" href="#ln-1502"></a><span class="s2">        logical :: is_verbose</span>
+<a id="ln-1503" name="ln-1503" href="#ln-1503"></a>
+<a id="ln-1504" name="ln-1504" href="#ln-1504"></a><span class="s2">        if (present(verbose)) then</span>
+<a id="ln-1505" name="ln-1505" href="#ln-1505"></a><span class="s2">          is_verbose = verbose</span>
+<a id="ln-1506" name="ln-1506" href="#ln-1506"></a><span class="s2">        else</span>
+<a id="ln-1507" name="ln-1507" href="#ln-1507"></a><span class="s2">          is_verbose = .false.</span>
+<a id="ln-1508" name="ln-1508" href="#ln-1508"></a><span class="s2">        end if</span>
+<a id="ln-1509" name="ln-1509" href="#ln-1509"></a>
+<a id="ln-1510" name="ln-1510" href="#ln-1510"></a><span class="s2">        tmp_file = get_temp_filename()</span>
+<a id="ln-1511" name="ln-1511" href="#ln-1511"></a>
+<a id="ln-1512" name="ln-1512" href="#ln-1512"></a><span class="s2">        call run(cmd//' &gt; '//tmp_file, exitstat=exitstat, echo=is_verbose)</span>
+<a id="ln-1513" name="ln-1513" href="#ln-1513"></a><span class="s2">        if (exitstat /= 0) call fatal_error(error, '*run*: '//"</span><span class="n">Command</span><span class="w"> </span><span class="n">failed</span><span class="p">:</span><span class="w"> </span><span class="s1">'"//cmd//"'</span><span class="p">.</span><span class="w"> </span><span class="n">Message</span><span class="p">:</span><span class="w"> </span><span class="s1">'"//trim(cmdmsg)//"'</span><span class="p">.</span><span class="s2">")</span>
+<a id="ln-1514" name="ln-1514" href="#ln-1514"></a>
+<a id="ln-1515" name="ln-1515" href="#ln-1515"></a><span class="s2">        open(newunit=unit, file=tmp_file, action='read', status='old')</span>
+<a id="ln-1516" name="ln-1516" href="#ln-1516"></a><span class="s2">        output = ''</span>
+<a id="ln-1517" name="ln-1517" href="#ln-1517"></a><span class="s2">        do</span>
+<a id="ln-1518" name="ln-1518" href="#ln-1518"></a><span class="s2">           call getline(unit, output_line, stat)</span>
+<a id="ln-1519" name="ln-1519" href="#ln-1519"></a><span class="s2">           if (stat /= 0) exit</span>
+<a id="ln-1520" name="ln-1520" href="#ln-1520"></a><span class="s2">           output = output//output_line//' '</span>
+<a id="ln-1521" name="ln-1521" href="#ln-1521"></a><span class="s2">        end do</span>
+<a id="ln-1522" name="ln-1522" href="#ln-1522"></a><span class="s2">        if (is_verbose) print '(a)', ' '//output</span>
+<a id="ln-1523" name="ln-1523" href="#ln-1523"></a><span class="s2">        close(unit, status='delete')</span>
+<a id="ln-1524" name="ln-1524" href="#ln-1524"></a><span class="s2">    end</span>
+<a id="ln-1525" name="ln-1525" href="#ln-1525"></a>
+<a id="ln-1526" name="ln-1526" href="#ln-1526"></a><span class="s2">    !&gt; Ensure a windows path is converted to an 8.3 DOS path if it contains spaces</span>
+<a id="ln-1527" name="ln-1527" href="#ln-1527"></a><span class="s2">    function get_dos_path(path,error)</span>
+<a id="ln-1528" name="ln-1528" href="#ln-1528"></a><span class="s2">        character(len=*), intent(in) :: path</span>
+<a id="ln-1529" name="ln-1529" href="#ln-1529"></a><span class="s2">        type(error_t), allocatable, intent(out) :: error</span>
+<a id="ln-1530" name="ln-1530" href="#ln-1530"></a><span class="s2">        character(len=:), allocatable :: get_dos_path</span>
+<a id="ln-1531" name="ln-1531" href="#ln-1531"></a>
+<a id="ln-1532" name="ln-1532" href="#ln-1532"></a><span class="s2">        character(:), allocatable :: redirect,screen_output,line</span>
+<a id="ln-1533" name="ln-1533" href="#ln-1533"></a><span class="s2">        integer :: stat,cmdstat,iunit,last</span>
+<a id="ln-1534" name="ln-1534" href="#ln-1534"></a>
+<a id="ln-1535" name="ln-1535" href="#ln-1535"></a><span class="s2">        ! Non-Windows OS</span>
+<a id="ln-1536" name="ln-1536" href="#ln-1536"></a><span class="s2">        if (get_os_type()/=OS_WINDOWS) then</span>
+<a id="ln-1537" name="ln-1537" href="#ln-1537"></a><span class="s2">            get_dos_path = path</span>
+<a id="ln-1538" name="ln-1538" href="#ln-1538"></a><span class="s2">            return</span>
+<a id="ln-1539" name="ln-1539" href="#ln-1539"></a><span class="s2">        end if</span>
+<a id="ln-1540" name="ln-1540" href="#ln-1540"></a>
+<a id="ln-1541" name="ln-1541" href="#ln-1541"></a><span class="s2">        ! Trim path first</span>
+<a id="ln-1542" name="ln-1542" href="#ln-1542"></a><span class="s2">        get_dos_path = trim(path)</span>
+<a id="ln-1543" name="ln-1543" href="#ln-1543"></a>
+<a id="ln-1544" name="ln-1544" href="#ln-1544"></a><span class="s2">        !&gt; No need to convert if there are no spaces</span>
+<a id="ln-1545" name="ln-1545" href="#ln-1545"></a><span class="s2">        has_spaces: if (scan(get_dos_path,' ')&gt;0) then</span>
 <a id="ln-1546" name="ln-1546" href="#ln-1546"></a>
-<a id="ln-1547" name="ln-1547" href="#ln-1547"></a><span class="s1">            !&gt; Read screen output</span>
-<a id="ln-1548" name="ln-1548" href="#ln-1548"></a><span class="s1">            command_OK: if (cmdstat==0 .and. stat==0) then</span>
-<a id="ln-1549" name="ln-1549" href="#ln-1549"></a>
-<a id="ln-1550" name="ln-1550" href="#ln-1550"></a><span class="s1">                allocate(character(len=0) :: screen_output)</span>
-<a id="ln-1551" name="ln-1551" href="#ln-1551"></a><span class="s1">                open(newunit=iunit,file=redirect,status='</span><span class="n">old</span><span class="s1">',iostat=stat)</span>
-<a id="ln-1552" name="ln-1552" href="#ln-1552"></a><span class="s1">                if (stat == 0)then</span>
+<a id="ln-1547" name="ln-1547" href="#ln-1547"></a><span class="s2">            redirect = get_temp_filename()</span>
+<a id="ln-1548" name="ln-1548" href="#ln-1548"></a><span class="s2">            call execute_command_line('cmd /c for %A in ("</span><span class="s1">'//path//'</span><span class="err">"</span><span class="p">)</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="err">@</span><span class="n">echo</span><span class="w"> </span><span class="p">%</span><span class="err">~</span><span class="n">sA</span><span class="w"> </span><span class="o">&gt;</span><span class="s1">'//redirect//'</span><span class="w"> </span><span class="mi">2</span><span class="o">&gt;</span><span class="p">&amp;</span><span class="mi">1</span><span class="s1">',&amp;</span>
+<a id="ln-1549" name="ln-1549" href="#ln-1549"></a><span class="s1">                                      exitstat=stat,cmdstat=cmdstat)</span>
+<a id="ln-1550" name="ln-1550" href="#ln-1550"></a>
+<a id="ln-1551" name="ln-1551" href="#ln-1551"></a><span class="s1">            !&gt; Read screen output</span>
+<a id="ln-1552" name="ln-1552" href="#ln-1552"></a><span class="s1">            command_OK: if (cmdstat==0 .and. stat==0) then</span>
 <a id="ln-1553" name="ln-1553" href="#ln-1553"></a>
-<a id="ln-1554" name="ln-1554" href="#ln-1554"></a><span class="s1">                   do</span>
-<a id="ln-1555" name="ln-1555" href="#ln-1555"></a><span class="s1">                       call getline(iunit, line, stat)</span>
-<a id="ln-1556" name="ln-1556" href="#ln-1556"></a><span class="s1">                       if (stat /= 0) exit</span>
-<a id="ln-1557" name="ln-1557" href="#ln-1557"></a><span class="s1">                       screen_output = screen_output//line//'</span><span class="w"> </span><span class="s1">'</span>
-<a id="ln-1558" name="ln-1558" href="#ln-1558"></a><span class="s1">                   end do</span>
-<a id="ln-1559" name="ln-1559" href="#ln-1559"></a>
-<a id="ln-1560" name="ln-1560" href="#ln-1560"></a><span class="s1">                   ! Close and delete file</span>
-<a id="ln-1561" name="ln-1561" href="#ln-1561"></a><span class="s1">                   close(iunit,status='</span><span class="n">delete</span><span class="s1">')</span>
-<a id="ln-1562" name="ln-1562" href="#ln-1562"></a>
-<a id="ln-1563" name="ln-1563" href="#ln-1563"></a><span class="s1">                else</span>
-<a id="ln-1564" name="ln-1564" href="#ln-1564"></a><span class="s1">                   call fatal_error(error,'</span><span class="n">cannot</span><span class="w"> </span><span class="k">read </span><span class="n">temporary</span><span class="w"> </span><span class="k">file </span><span class="n">from</span><span class="w"> </span><span class="n">successful</span><span class="w"> </span><span class="n">DOS</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="n">evaluation</span><span class="s1">')</span>
-<a id="ln-1565" name="ln-1565" href="#ln-1565"></a><span class="s1">                   return</span>
-<a id="ln-1566" name="ln-1566" href="#ln-1566"></a><span class="s1">                endif</span>
-<a id="ln-1567" name="ln-1567" href="#ln-1567"></a>
-<a id="ln-1568" name="ln-1568" href="#ln-1568"></a><span class="s1">            else command_OK</span>
-<a id="ln-1569" name="ln-1569" href="#ln-1569"></a>
-<a id="ln-1570" name="ln-1570" href="#ln-1570"></a><span class="s1">                call fatal_error(error,'</span><span class="n">unsuccessful</span><span class="w"> </span><span class="n">Windows</span><span class="o">-&gt;</span><span class="n">DOS</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="n">command</span><span class="s1">')</span>
-<a id="ln-1571" name="ln-1571" href="#ln-1571"></a><span class="s1">                return</span>
-<a id="ln-1572" name="ln-1572" href="#ln-1572"></a>
-<a id="ln-1573" name="ln-1573" href="#ln-1573"></a><span class="s1">            end if command_OK</span>
-<a id="ln-1574" name="ln-1574" href="#ln-1574"></a>
-<a id="ln-1575" name="ln-1575" href="#ln-1575"></a><span class="s1">            get_dos_path = trim(adjustl(screen_output))</span>
+<a id="ln-1554" name="ln-1554" href="#ln-1554"></a><span class="s1">                allocate(character(len=0) :: screen_output)</span>
+<a id="ln-1555" name="ln-1555" href="#ln-1555"></a><span class="s1">                open(newunit=iunit,file=redirect,status='</span><span class="n">old</span><span class="s1">',iostat=stat)</span>
+<a id="ln-1556" name="ln-1556" href="#ln-1556"></a><span class="s1">                if (stat == 0)then</span>
+<a id="ln-1557" name="ln-1557" href="#ln-1557"></a>
+<a id="ln-1558" name="ln-1558" href="#ln-1558"></a><span class="s1">                   do</span>
+<a id="ln-1559" name="ln-1559" href="#ln-1559"></a><span class="s1">                       call getline(iunit, line, stat)</span>
+<a id="ln-1560" name="ln-1560" href="#ln-1560"></a><span class="s1">                       if (stat /= 0) exit</span>
+<a id="ln-1561" name="ln-1561" href="#ln-1561"></a><span class="s1">                       screen_output = screen_output//line//'</span><span class="w"> </span><span class="s1">'</span>
+<a id="ln-1562" name="ln-1562" href="#ln-1562"></a><span class="s1">                   end do</span>
+<a id="ln-1563" name="ln-1563" href="#ln-1563"></a>
+<a id="ln-1564" name="ln-1564" href="#ln-1564"></a><span class="s1">                   ! Close and delete file</span>
+<a id="ln-1565" name="ln-1565" href="#ln-1565"></a><span class="s1">                   close(iunit,status='</span><span class="n">delete</span><span class="s1">')</span>
+<a id="ln-1566" name="ln-1566" href="#ln-1566"></a>
+<a id="ln-1567" name="ln-1567" href="#ln-1567"></a><span class="s1">                else</span>
+<a id="ln-1568" name="ln-1568" href="#ln-1568"></a><span class="s1">                   call fatal_error(error,'</span><span class="n">cannot</span><span class="w"> </span><span class="k">read </span><span class="n">temporary</span><span class="w"> </span><span class="k">file </span><span class="n">from</span><span class="w"> </span><span class="n">successful</span><span class="w"> </span><span class="n">DOS</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="n">evaluation</span><span class="s1">')</span>
+<a id="ln-1569" name="ln-1569" href="#ln-1569"></a><span class="s1">                   return</span>
+<a id="ln-1570" name="ln-1570" href="#ln-1570"></a><span class="s1">                endif</span>
+<a id="ln-1571" name="ln-1571" href="#ln-1571"></a>
+<a id="ln-1572" name="ln-1572" href="#ln-1572"></a><span class="s1">            else command_OK</span>
+<a id="ln-1573" name="ln-1573" href="#ln-1573"></a>
+<a id="ln-1574" name="ln-1574" href="#ln-1574"></a><span class="s1">                call fatal_error(error,'</span><span class="n">unsuccessful</span><span class="w"> </span><span class="n">Windows</span><span class="o">-&gt;</span><span class="n">DOS</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="n">command</span><span class="s1">')</span>
+<a id="ln-1575" name="ln-1575" href="#ln-1575"></a><span class="s1">                return</span>
 <a id="ln-1576" name="ln-1576" href="#ln-1576"></a>
-<a id="ln-1577" name="ln-1577" href="#ln-1577"></a><span class="s1">        endif has_spaces</span>
+<a id="ln-1577" name="ln-1577" href="#ln-1577"></a><span class="s1">            end if command_OK</span>
 <a id="ln-1578" name="ln-1578" href="#ln-1578"></a>
-<a id="ln-1579" name="ln-1579" href="#ln-1579"></a><span class="s1">        !&gt; Ensure there are no trailing slashes</span>
-<a id="ln-1580" name="ln-1580" href="#ln-1580"></a><span class="s1">        last = len_trim(get_dos_path)</span>
-<a id="ln-1581" name="ln-1581" href="#ln-1581"></a><span class="s1">        if (last&gt;1 .and. get_dos_path(last:last)=='</span><span class="o">/</span><span class="s1">' .or. get_dos_path(last:last)=='</span><span class="err">\'</span><span class="p">)</span><span class="w"> </span><span class="n">get_dos_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">get_dos_path</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">last</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<a id="ln-1579" name="ln-1579" href="#ln-1579"></a><span class="s1">            get_dos_path = trim(adjustl(screen_output))</span>
+<a id="ln-1580" name="ln-1580" href="#ln-1580"></a>
+<a id="ln-1581" name="ln-1581" href="#ln-1581"></a><span class="s1">        endif has_spaces</span>
 <a id="ln-1582" name="ln-1582" href="#ln-1582"></a>
-<a id="ln-1583" name="ln-1583" href="#ln-1583"></a><span class="w">    </span><span class="k">end function </span><span class="n">get_dos_path</span>
-<a id="ln-1584" name="ln-1584" href="#ln-1584"></a>
-<a id="ln-1585" name="ln-1585" href="#ln-1585"></a><span class="k">end module </span><span class="n">fpm_filesystem</span>
+<a id="ln-1583" name="ln-1583" href="#ln-1583"></a><span class="s1">        !&gt; Ensure there are no trailing slashes</span>
+<a id="ln-1584" name="ln-1584" href="#ln-1584"></a><span class="s1">        last = len_trim(get_dos_path)</span>
+<a id="ln-1585" name="ln-1585" href="#ln-1585"></a><span class="s1">        if (last&gt;1 .and. get_dos_path(last:last)=='</span><span class="o">/</span><span class="s1">' .or. get_dos_path(last:last)=='</span><span class="err">\'</span><span class="p">)</span><span class="w"> </span><span class="n">get_dos_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">get_dos_path</span><span class="p">(</span><span class="mi">1</span><span class="p">:</span><span class="n">last</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<a id="ln-1586" name="ln-1586" href="#ln-1586"></a>
+<a id="ln-1587" name="ln-1587" href="#ln-1587"></a><span class="w">    </span><span class="k">end function </span><span class="n">get_dos_path</span>
+<a id="ln-1588" name="ln-1588" href="#ln-1588"></a>
+<a id="ln-1589" name="ln-1589" href="#ln-1589"></a><span class="k">end module </span><span class="n">fpm_filesystem</span>
 </pre></div>
 
       </section>
@@ -1777,7 +1781,7 @@
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-26 10:05 +0000             </p>
+ on 2026-12-26 11:20 +0000             </p>
           </div>
         </div>
         <br>
