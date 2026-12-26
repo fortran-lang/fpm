@@ -1,0 +1,4 @@
+name = "ext"
+
+[install]
+library = true

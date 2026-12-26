@@ -729,10 +729,10 @@ end function
 !! Works with MinGW
 function get_temp_filename() result(tempfile)
     !
-    use iso_c_binding, only: c_ptr, C_NULL_PTR, c_f_pointer
+    use iso_c_binding, only: c_ptr, C_NULL_PTR, c_f_pointer, c_char, C_NULL_CHAR
     integer, parameter :: MAX_FILENAME_LENGTH = 32768
     character(:), allocatable :: tempfile
-
+    character(kind=c_char,len=*), parameter :: temp_prefix = 'fpm-'//C_NULL_CHAR
     type(c_ptr) :: c_tempfile_ptr
     character(len=1), pointer :: c_tempfile(:)
 
@@ -741,7 +741,7 @@ function get_temp_filename() result(tempfile)
         function c_tempnam(dir,pfx) result(tmp) bind(c,name="tempnam")
             import
             type(c_ptr), intent(in), value :: dir
-            type(c_ptr), intent(in), value :: pfx
+            character(kind=c_char), intent(in) :: pfx(*)
             type(c_ptr) :: tmp
         end function c_tempnam
 
@@ -752,7 +752,7 @@ function get_temp_filename() result(tempfile)
 
     end interface
 
-    c_tempfile_ptr = c_tempnam(C_NULL_PTR, C_NULL_PTR)
+    c_tempfile_ptr = c_tempnam(C_NULL_PTR, transfer(temp_prefix,[character(kind=c_char)::],len(temp_prefix)))
     call c_f_pointer(c_tempfile_ptr,c_tempfile,[MAX_FILENAME_LENGTH])
 
     tempfile = f_string(c_tempfile)

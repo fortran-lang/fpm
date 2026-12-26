@@ -51,6 +51,8 @@ contains
                            test_invalid_module, should_fail=.true.), &
             & new_unittest("invalid-submodule", &
                            test_invalid_submodule, should_fail=.true.), &
+            & new_unittest("invalid-submodule-ancestor", &
+                           test_invalid_submodule_ancestor, should_fail=.true.), &
             & new_unittest("use-statement",test_use_statement), &
             & new_unittest("conditional-compilation", test_conditional_compilation), &
             & new_unittest("conditional-compilation-elif", test_conditional_compilation_elif), &
@@ -1025,7 +1027,7 @@ contains
             return
         end if
 
-        if (.not.('child' .in. f_source%modules_provided)) then
+        if (.not.('parent:child' .in. f_source%modules_provided)) then
             call test_failed(error,'Missing module in modules_provided')
             return
         end if
@@ -1059,7 +1061,7 @@ contains
 
         open(file=temp_file, newunit=unit)
         write(unit, '(a)') &
-            & 'submodule (ancestor:parent) child', &
+            & 'submodule ( Ancestor : Parent ) child', &
             & 'use module_one', &
             & 'end submodule test'
         close(unit)
@@ -1084,7 +1086,7 @@ contains
             return
         end if
 
-        if (.not.('child' .in. f_source%modules_provided)) then
+        if (.not.('ancestor:child' .in. f_source%modules_provided)) then
             call test_failed(error,'Missing module in modules_provided')
             return
         end if
@@ -1094,8 +1096,13 @@ contains
             return
         end if
 
-        if (.not.('parent' .in. f_source%modules_used)) then
+        if (.not.('ancestor:parent' .in. f_source%modules_used)) then
             call test_failed(error,'Missing parent module in modules_used')
+            return
+        end if
+
+        if (.not.('ancestor:parent' .in. f_source%parent_modules)) then
+            call test_failed(error,'Missing parent module in parent_modules')
             return
         end if
 
@@ -1332,6 +1339,29 @@ contains
         write(*,*) '"',f_source%modules_used(1)%s,'"'
 
     end subroutine test_invalid_submodule
+
+
+    !> Try to parse a submodule with an invalid ancestor name
+    subroutine test_invalid_submodule_ancestor(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        integer :: unit
+        character(:), allocatable :: temp_file
+        type(srcfile_t), allocatable :: f_source
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') &
+            & 'submodule (:parent) child', &
+            & 'end submodule child'
+        close(unit)
+
+        f_source = parse_f_source(temp_file,error)
+
+    end subroutine test_invalid_submodule_ancestor
 
     !> Parse several USE statements
     subroutine test_use_statement(error)

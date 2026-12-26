@@ -39,6 +39,16 @@ test -f $dir/dependencies.json
 test ! -e $dir/filename
 rm $dir/manifest.json $dir/model.json $dir/dependencies.json
 
+# fpm publish stops with an error, not a crash, when fpm.toml has no [build] table
+publish_dir=$(mktemp -d)
+mkdir "$publish_dir/src"
+printf 'name = "pub"\nversion = "0.1.0"\nlicense = "MIT"\n' > "$publish_dir/fpm.toml"
+EXIT_CODE=0
+publish_out=$("$fpm" publish --dry-run -C "$publish_dir" 2>&1) || EXIT_CODE=$?
+test $EXIT_CODE -eq 1
+grep -q "module naming requirements" <<< "$publish_out"
+rm -rf "$publish_dir"
+
 # --verbose prints long flags and commands on one line, however fpm was compiled (#1405)
 long_macro=FPM_VERBOSE_LINE_$(printf '%0100d' 0)
 verbose_on_one_line() {
@@ -54,6 +64,18 @@ if verbose_on_one_line "$wrapped_out"; then
   echo "The --verbose check does not catch output wrapped at 80 columns"
   exit 1
 fi
+
+# fpm publish writes fpm_model.json before git archive adds it to the tarball
+archive_dir=$(mktemp -d)
+mkdir "$archive_dir/src"
+printf 'module pub\nend module pub\n' > "$archive_dir/src/pub.f90"
+printf 'name = "pub"\nversion = "0.1.0"\nlicense = "MIT"\n[build]\nmodule-naming = true\n' > "$archive_dir/fpm.toml"
+git -C "$archive_dir" init -q
+git -C "$archive_dir" add .
+git -C "$archive_dir" -c user.name=fpm -c user.email=fpm@example.com commit -q -m init
+archive_out=$("$fpm" publish --token abc --dry-run -C "$archive_dir")
+grep -q "Dry run successful" <<< "$archive_out"
+rm -rf "$archive_dir"
 
 pushd hello_fpm
 "$fpm" build
@@ -196,6 +218,10 @@ pushd submodules
 "$fpm" build
 popd
 
+pushd submodule_same_name
+"$fpm" run
+popd
+
 pushd app_with_submodule
 "$fpm" run --all
 popd
@@ -217,6 +243,18 @@ if [[ "$FPM_FC" != *flang* ]]; then
    "$fpm" run --target gomp_test
    popd
 fi
+
+# Link libraries follow the objects and the package archive (#1441): GNU ld skips a
+# static library placed before the code that calls it
+pushd link_order
+rm -rf ext/build installed
+pushd ext
+"$fpm" install --prefix ../installed
+popd
+"$fpm" run --target by_flag --link-flag "-Linstalled/lib -lext"
+"$fpm" run --target by_link --link-flag "-Linstalled/lib"
+rm -rf ext/build installed
+popd
 
 pushd fortran_includes
 "$fpm" build
@@ -264,6 +302,14 @@ popd
 
 pushd preprocess_per_dependency
 "$fpm" run
+
+# Build again: the dependency's preprocess table is read back from the
+# cache, so the dependency must not be seen as changed
+"$fpm" build > rebuild.log 2>&1
+if grep -q "Dependency change detected" rebuild.log; then
+  echo "Dependency with a preprocess table was seen as changed on rebuild";
+  exit 1;
+fi
 popd
 
 pushd preprocess_hello

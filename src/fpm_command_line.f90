@@ -51,6 +51,7 @@ public :: fpm_cmd_settings, &
           fpm_update_settings, &
           fpm_clean_settings, &
           fpm_publish_settings, &
+          fpm_find_settings, &
           get_command_line_settings, &
           get_fpm_env
 
@@ -147,6 +148,13 @@ type, extends(fpm_build_settings) :: fpm_publish_settings
     character(len=:), allocatable :: token
 end type
 
+type, extends(fpm_cmd_settings) :: fpm_find_settings
+    character(len=:), allocatable :: search_term
+    logical :: search_name    = .false.
+    logical :: search_url     = .false.
+    logical :: case_sensitive = .false.
+end type
+
 character(len=:),allocatable :: name
 character(len=:),allocatable :: os_type
 character(len=ibug),allocatable :: names(:)
@@ -157,10 +165,10 @@ character(len=:), allocatable :: help_new(:), help_fpm(:), help_run(:), &
                  & help_test(:), help_build(:), help_usage(:), help_runner(:), &
                  & help_text(:), help_install(:), help_help(:), help_update(:), &
                  & help_list(:), help_list_dash(:), help_list_nodash(:), &
-                 & help_clean(:), help_publish(:)
+                 & help_clean(:), help_publish(:), help_find(:)
 character(len=20),parameter :: manual(*)=[ character(len=20) ::&
 &  ' ',     'fpm',    'new',     'build',  'run',    'clean',  &
-&  'test',  'runner', 'install', 'update', 'list',   'help',   'version', 'publish' ]
+&  'test',  'runner', 'install', 'update', 'list',   'help',   'version', 'publish', 'find' ]
 
 character(len=:), allocatable :: val_runner,val_runner_args,val_dump
 
@@ -172,8 +180,8 @@ character(len=80), parameter :: help_text_build_common(*) = [character(len=80) :
     ' --profile PROF    Selects either a compilation profile ("release", "debug") or   ',&
     '                   a feature profile defined in fpm.toml. Feature profiles     ',&
     '                   group multiple features together. Cannot be used with        ',&
-    '                   --features. If --flag is not specified the "debug" flags    ',&
-    '                   default.                                                     ',&
+    '                   --features. If --profile is not specified, "debug" is used  ',&
+    '                   unless set by the environment variable FPM_PROFILE.         ',&
     ' --features LIST   Comma-separated list of features to enable (defined in      ',&
     '                   fpm.toml). Cannot be used with --profile.                   ',&
     '                   Example: `fpm build --features mpi,openmp,hdf5 `             ',&
@@ -247,7 +255,13 @@ character(len=80), parameter :: help_text_environment(*) = [character(len=80) ::
     '                   will be overwritten by --build-dir command line option', &
     '', &
     ' FPM_JOBS          sets the number of targets to build at once', &
-    '                   will be overwritten by --jobs command line option' &
+    '                   will be overwritten by --jobs command line option', &
+    '', &
+    ' FPM_PROFILE       sets the profile used when --profile is not given, e.g.', &
+    '                   "release"; ignored when --features is given. The profile', &
+    '                   must exist in the package: "debug" and "release" always do,', &
+    '                   any other name must be defined in its fpm.toml;', &
+    '                   will be overwritten by --profile command line option' &
     ]
 
 contains
@@ -269,7 +283,8 @@ contains
             & fflags_env = "FFLAGS", cflags_env = "CFLAGS", cxxflags_env = "CXXFLAGS", &
             & ldflags_env = "LDFLAGS", fc_default = "gfortran", cc_default = " ", ar_default = " ", &
             & flags_default = " ", cxx_env = "CXX", cxx_default = " ", build_dir_env = "BUILD_DIR", &
-            & build_dir_default = "build", jobs_env = "JOBS", jobs_default = "0"
+            & build_dir_default = "build", jobs_env = "JOBS", jobs_default = "0", &
+            & profile_env = "PROFILE", profile_default = " "
         type(error_t), allocatable :: error
 
         call set_help()
@@ -328,7 +343,7 @@ contains
           ' --runner-args " "'
 
         compiler_args = &
-          ' --profile " "' // &
+          ' --profile "'//get_fpm_env(profile_env, profile_default)//'"' // &
           ' --features " "' // &
           ' --no-prune F' // &
           ' --compiler "'//get_fpm_env(fc_env, fc_default)//'"' // &
@@ -547,6 +562,8 @@ contains
                    help_text=[character(len=widest) :: help_text, help_clean]
                 case('publish')
                    help_text=[character(len=widest) :: help_text, help_publish]
+                case('find')
+                   help_text=[character(len=widest) :: help_text, help_find]
                 case default
                    help_text=[character(len=widest) :: help_text, &
                    & '<ERROR> unknown help topic "'//trim(unnamed(i))//'"']
@@ -772,6 +789,19 @@ contains
 
             end select
 
+        case('find')
+            call set_args(common_args // ' --name:n F --url:u F --case:c F', help_find, version_text)
+            if (size(unnamed) < 2) call fpm_stop(1, 'fpm find requires a search term')
+            allocate(fpm_find_settings :: cmd_settings)
+            select type (s => cmd_settings)
+            type is (fpm_find_settings)
+                s%search_term    = trim(unnamed(2))
+                s%search_name    = lget('name')
+                s%search_url     = lget('url')
+                s%case_sensitive = lget('case')
+                s%verbose        = lget('verbose')
+            end select
+
         case default
 
             if(cmdarg.ne.''.and.which('fpm-'//cmdarg).ne.'')then
@@ -883,6 +913,7 @@ contains
    '  install   Install project                                             ', &
    '  clean     Delete the build                                            ', &
    '  publish   Publish package to the registry                             ', &
+   '  find      Search the fortran-lang package index                       ', &
    '                                                                        ', &
    ' Enter "fpm --list" for a brief list of subcommand options. Enter       ', &
    ' "fpm --help" or "fpm SUBCOMMAND --help" for detailed descriptions.     ', &
@@ -909,6 +940,7 @@ contains
    '       [--registry-cache]                                                      ', &
    ' publish [--token TOKEN] [--show-package-version] [--show-upload-data]          ', &
    '         [--dry-run] [--verbose] [--config-file PATH]                           ', &
+   ' find TERM [--name|-n] [--url|-u] [--case|-c]                                  ', &
    ' ']
     help_usage=[character(len=80) :: &
     '' ]
@@ -1018,6 +1050,7 @@ contains
     '  + clean    Delete directories in the "build/" directory, except      ', &
     '             dependencies. Use --test/--apps/--examples for selective. ', &
     '  + publish  Publish package to the registry.                          ', &
+    '  + find     Search the fortran-lang package index for packages.       ', &
     '                                                                       ', &
     '  Their syntax is                                                      ', &
     '                                                                                ', &
@@ -1041,6 +1074,7 @@ contains
     '          [--config-file PATH] [--registry-cache]                               ', &
     '    publish [--token TOKEN] [--show-package-version] [--show-upload-data]       ', &
     '            [--dry-run] [--verbose] [--config-file PATH]                        ', &
+    '    find TERM [--name|-n] [--url|-u] [--case|-c]                                ', &
     '                                                                                ', &
     'SUBCOMMAND OPTIONS                                                              ', &
     ' -C, --directory PATH', &
@@ -1606,6 +1640,43 @@ contains
     ' fpm publish --token TOKEN --dry-run   # perform dry run without publishing', &
     ' fpm publish --token TOKEN             # upload package to the registry', &
     '' ]
+    help_find=[character(len=80) :: &
+    'NAME                                                                   ', &
+    ' find(1) - search the fortran-lang package index                       ', &
+    '                                                                       ', &
+    'SYNOPSIS                                                               ', &
+    ' fpm find TERM [--name|-n] [--url|-u] [--case|-c]                     ', &
+    '                                                                       ', &
+    ' fpm find --help|--version                                             ', &
+    '                                                                       ', &
+    'DESCRIPTION                                                            ', &
+    ' Searches the fortran-lang package index, the list shown at            ', &
+    ' https://fortran-lang.org/packages, for packages whose entries contain  ', &
+    ' TERM as a substring.                                                  ', &
+    '                                                                       ', &
+    ' The index is cached in the fpm data directory and downloaded again    ', &
+    ' only when the cached copy is more than 24 hours old. If that download ', &
+    ' fails, the cached copy is searched and a warning says it may be out   ', &
+    ' of date.                                                              ', &
+    '                                                                       ', &
+    'OPTIONS                                                                ', &
+    ' TERM         Search string (required).                                ', &
+    ' --name, -n   Restrict search to package names (and URLs if --url     ', &
+    '              is also given).                                          ', &
+    ' --url, -u    Restrict search to package URLs (and names if --name    ', &
+    '              is also given).                                          ', &
+    ' --case, -c   Case-sensitive matching (default: case-insensitive).     ', &
+    ' --help        Print this help and exit.                               ', &
+    ' --version     Print program version information and exit.             ', &
+    '                                                                       ', &
+    'EXAMPLES                                                               ', &
+    '                                                                       ', &
+    ' fpm find json              # search all fields for "json"             ', &
+    ' fpm find --name stdlib     # search package names only                ', &
+    ' fpm find --url berkeleylab # search URLs only                         ', &
+    ' fpm find --case OpenMP     # case-sensitive search                    ', &
+    ' fpm find --name --url hdf  # search names and URLs                   ', &
+    '' ]
      end subroutine set_help
 
     subroutine get_char_arg(var, arg)
@@ -1725,8 +1796,10 @@ contains
             if (allocated(self%features)) deallocate(self%features)
         end if
         
-        if (specified('profile') .and. len_trim(prof) > 0) then 
-            self%profile = prof
+        ! A profile from FPM_PROFILE (the default of --profile) applies unless
+        ! --features is given on the command line, which takes precedence over it
+        if (len_trim(prof) > 0 .and. (specified('profile') .or. .not.specified('features'))) then
+            self%profile = trim(adjustl(prof))
         else
             if (allocated(self%profile)) deallocate(self%profile)
         end if

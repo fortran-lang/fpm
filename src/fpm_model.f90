@@ -101,13 +101,14 @@ type, extends(serializable_t) :: srcfile_t
     !> Target module-use scope
     integer :: unit_scope = FPM_SCOPE_UNKNOWN
 
-    !> Modules provided by this source file (lowerstring)
+    !> Modules provided by this source file (lowerstring).
+    !> Submodules are identified by `ancestor:name`
     type(string_t), allocatable :: modules_provided(:)
 
     !> Type of source unit
     integer :: unit_type = FPM_UNIT_UNKNOWN
 
-    !> Parent modules (submodules only)
+    !> Parent modules (submodules only), `ancestor:name` if the parent is a submodule
     type(string_t), allocatable :: parent_modules(:)
 
     !>  Modules USEd by this source file (lowerstring)

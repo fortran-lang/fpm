@@ -35,7 +35,8 @@ contains
             & new_unittest("command-not-found-present", test_command_not_found_present), &
             & new_unittest("getfile", test_getfile), &
             & new_unittest("delete-file", test_delete_file), &
-            & new_unittest("run-exit-status", test_run_exit_status) &
+            & new_unittest("run-exit-status", test_run_exit_status), &
+            & new_unittest("get-temp-filename-prefix", test_get_temp_filename_prefix) &
             ]
 
     end subroutine collect_filesystem
@@ -745,5 +746,18 @@ contains
         end if
 
     end subroutine check_glob
+
+    subroutine test_get_temp_filename_prefix(error)
+        type(error_t), allocatable, intent(out) :: error
+        character(:), allocatable :: tempfile
+
+        tempfile = get_temp_filename()
+
+        if (index(basename(tempfile), "fpm-") /= 1) then
+        call test_failed(error, &
+            "Temporary filename does not start with fpm-: "//tempfile)
+        end if
+
+    end subroutine test_get_temp_filename_prefix
 
 end module test_filesystem

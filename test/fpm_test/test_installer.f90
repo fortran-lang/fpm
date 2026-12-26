@@ -5,7 +5,7 @@
 module test_installer
     use testsuite, only : new_unittest, unittest_t, error_t, test_failed, &
         & check_string
-    use fpm_environment, only : OS_WINDOWS, OS_LINUX
+    use fpm_environment, only : OS_WINDOWS, OS_LINUX, OS_MACOS
     use fpm_filesystem, only : join_path
     use fpm_installer
     use fpm_targets, only: build_target_ptr, add_target, FPM_TARGET_ARCHIVE, &
@@ -19,6 +19,8 @@ module test_installer
     type, extends(installer_t) :: mock_installer_t
         character(len=:), allocatable :: expected_dir
         character(len=:), allocatable :: expected_run
+        !> Executable argument expected by `install_name_tool`
+        character(len=:), allocatable :: expected_exe
     contains
         procedure :: make_dir
         procedure :: run
@@ -39,6 +41,7 @@ contains
             & new_unittest("install-module-custom", test_install_module_custom), &
             & new_unittest("install-exe-unix", test_install_exe_unix), &
             & new_unittest("install-exe-win", test_install_exe_win), &
+            & new_unittest("install-exe-macos-spaces", test_install_exe_macos_spaces), &
             & new_unittest("install-test-unix", test_install_tests_unix), &
             & new_unittest("install-test-win", test_install_tests_win), &
             & new_unittest("install-shared-lib-unix", test_install_shared_library_unix)]
@@ -78,6 +81,25 @@ contains
         call mock%install_executable("name", error)
 
     end subroutine test_install_exe_win
+
+    !> The rpath commands must quote the installed path, like the copy command does
+    subroutine test_install_exe_macos_spaces(error)
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(mock_installer_t) :: mock
+        type(installer_t) :: installer
+
+        call new_installer(installer, prefix="MY PREFIX", verbosity=0, copy="mock")
+        mock%installer_t = installer
+        mock%os = OS_MACOS
+        mock%expected_dir = "MY PREFIX/bin"
+        mock%expected_run = 'mock "name" "'//mock%expected_dir//'"'
+        mock%expected_exe = '"'//join_path(mock%expected_dir, "name")//'"'
+
+        call mock%install_executable("name", error)
+
+    end subroutine test_install_exe_macos_spaces
 
     subroutine test_install_tests_unix(error)
         !> Error handling
@@ -246,7 +268,11 @@ contains
         !> Error handling
         type(error_t), allocatable, intent(out) :: error
 
-        call check_string(error, self%expected_run, command, "run")
+        if (index(command, "install_name_tool") == 1) then
+            call check_string(error, self%expected_exe, command(index(command, ' "')+1:), "run")
+        else
+            call check_string(error, self%expected_run, command, "run")
+        end if
     end subroutine run
 
 end module test_installer
