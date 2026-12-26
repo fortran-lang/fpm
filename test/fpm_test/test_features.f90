@@ -61,6 +61,10 @@ contains
             & new_unittest("feature-library-keys-override", test_feature_library_keys_override), &
             & new_unittest("feature-library-two-features", test_feature_library_two_features, &
             &              should_fail=.true.), &
+            & new_unittest("feature-fortran-keys-override", test_feature_fortran_keys_override), &
+            & new_unittest("feature-build-keys-override", test_feature_build_keys_override), &
+            & new_unittest("feature-fortran-two-features", test_feature_fortran_two_features, &
+            &              should_fail=.true.), &
             & new_unittest("default-debug-ifx-no-msan", test_default_debug_ifx_no_msan) &
             & ]
 
@@ -2069,6 +2073,192 @@ contains
                                                verbose=.false., error=error)
 
     end subroutine test_feature_library_two_features
+
+    !> A feature overrides only the [fortran] keys it sets
+    subroutine test_feature_fortran_keys_override(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        type(package_config_t) :: package_config, package
+        type(platform_config_t) :: target_platform
+        character(:), allocatable :: temp_file
+        integer :: unit
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(newunit=unit, file=temp_file, status='unknown')
+        write(unit, '(a)') 'name = "test_fortran_keys"'
+        write(unit, '(a)') 'version = "0.1.0"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[library]'
+        write(unit, '(a)') 'source-dir = "src"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[fortran]'
+        write(unit, '(a)') 'implicit-typing = false'
+        write(unit, '(a)') 'implicit-external = true'
+        write(unit, '(a)') 'source-form = "fixed"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[features]'
+        write(unit, '(a)') 'legacy.fortran.implicit-typing = true'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[profiles]'
+        write(unit, '(a)') 'old = ["legacy"]'
+        close(unit)
+
+        call get_package_data(package_config, temp_file, error, apply_defaults=.true.)
+        if (allocated(error)) return
+
+        target_platform = platform_config_t(id_gcc, OS_LINUX)
+
+        package = package_config%export_config(target_platform, profile="old", &
+                                               verbose=.false., error=error)
+        if (allocated(error)) return
+        if (.not. package%fortran%implicit_typing) then
+            call test_failed(error, "Expected the feature to turn implicit-typing on")
+            return
+        end if
+        ! Keys the feature does not list keep the package's own value, even when they differ from the defaults
+        if (.not. package%fortran%implicit_external) then
+            call test_failed(error, "Expected implicit-external = true from [fortran]")
+            return
+        end if
+        if (package%fortran%source_form /= "fixed") then
+            call test_failed(error, "Expected source-form 'fixed' from [fortran], got '"// &
+                                    package%fortran%source_form//"'")
+            return
+        end if
+
+        ! Without the feature, the package's own values are used
+        package = package_config%export_config(target_platform, verbose=.false., error=error)
+        if (allocated(error)) return
+        if (package%fortran%implicit_typing) then
+            call test_failed(error, "Expected implicit-typing = false from [fortran] without a profile")
+            return
+        end if
+
+    end subroutine test_feature_fortran_keys_override
+
+    !> A feature overrides only the [build] keys it sets, and adds to its lists
+    subroutine test_feature_build_keys_override(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        type(package_config_t) :: package_config, package
+        type(platform_config_t) :: target_platform
+        character(:), allocatable :: temp_file
+        integer :: unit
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(newunit=unit, file=temp_file, status='unknown')
+        write(unit, '(a)') 'name = "test_build_keys"'
+        write(unit, '(a)') 'version = "0.1.0"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[library]'
+        write(unit, '(a)') 'source-dir = "src"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[build]'
+        write(unit, '(a)') 'auto-executables = false'
+        write(unit, '(a)') 'auto-tests = false'
+        write(unit, '(a)') 'link = ["m"]'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[features]'
+        write(unit, '(a)') 'extra.build.auto-tests = true'
+        write(unit, '(a)') 'extra.build.link = ["blas"]'
+        write(unit, '(a)') 'extra.build.module-naming = "pkg"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[profiles]'
+        write(unit, '(a)') 'more = ["extra"]'
+        close(unit)
+
+        call get_package_data(package_config, temp_file, error, apply_defaults=.true.)
+        if (allocated(error)) return
+
+        target_platform = platform_config_t(id_gcc, OS_LINUX)
+
+        package = package_config%export_config(target_platform, profile="more", &
+                                               verbose=.false., error=error)
+        if (allocated(error)) return
+        if (.not. package%build%auto_tests) then
+            call test_failed(error, "Expected the feature to turn auto-tests on")
+            return
+        end if
+        if (package%build%auto_executables) then
+            call test_failed(error, "Expected auto-executables = false from [build]")
+            return
+        end if
+        if (.not. package%build%module_naming) then
+            call test_failed(error, "Expected the feature to turn module-naming on")
+            return
+        end if
+        if (package%build%module_prefix%s /= "pkg") then
+            call test_failed(error, "Expected module prefix 'pkg' from the feature")
+            return
+        end if
+        if (.not. allocated(package%build%link)) then
+            call test_failed(error, "Expected link libraries")
+            return
+        end if
+        if (size(package%build%link) /= 2) then
+            call test_failed(error, "Expected the package's and the feature's link libraries")
+            return
+        end if
+        if (package%build%link(1)%s /= "m" .or. package%build%link(2)%s /= "blas") then
+            call test_failed(error, "Expected link libraries 'm' then 'blas'")
+            return
+        end if
+
+        ! Without the feature, the package's own values are used
+        package = package_config%export_config(target_platform, verbose=.false., error=error)
+        if (allocated(error)) return
+        if (package%build%auto_tests .or. package%build%module_naming) then
+            call test_failed(error, "Expected auto-tests = false and no module naming without a profile")
+            return
+        end if
+        if (size(package%build%link) /= 1) then
+            call test_failed(error, "Expected only the package's link library without a profile")
+            return
+        end if
+
+    end subroutine test_feature_build_keys_override
+
+    !> Two active features cannot both set [fortran]
+    subroutine test_feature_fortran_two_features(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        type(package_config_t) :: package_config, package
+        type(platform_config_t) :: target_platform
+        character(:), allocatable :: temp_file
+        integer :: unit
+
+        allocate(temp_file, source=get_temp_filename())
+
+        open(newunit=unit, file=temp_file, status='unknown')
+        write(unit, '(a)') 'name = "test_fortran_conflict"'
+        write(unit, '(a)') 'version = "0.1.0"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[library]'
+        write(unit, '(a)') 'source-dir = "src"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[fortran]'
+        write(unit, '(a)') 'implicit-external = true'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[features]'
+        write(unit, '(a)') 'a.fortran.implicit-typing = true'
+        write(unit, '(a)') 'b.fortran.source-form = "fixed"'
+        write(unit, '(a)') ''
+        write(unit, '(a)') '[profiles]'
+        write(unit, '(a)') 'both = ["a", "b"]'
+        close(unit)
+
+        call get_package_data(package_config, temp_file, error, apply_defaults=.true.)
+        if (allocated(error)) return
+
+        target_platform = platform_config_t(id_gcc, OS_LINUX)
+
+        ! Should fail: both active features set [fortran]
+        package = package_config%export_config(target_platform, profile="both", &
+                                               verbose=.false., error=error)
+
+    end subroutine test_feature_fortran_two_features
     !> Test that the default ifx debug flags on Linux do not turn on MemorySanitizer (-check uninit)
     subroutine test_default_debug_ifx_no_msan(error)
         type(error_t), allocatable, intent(out) :: error

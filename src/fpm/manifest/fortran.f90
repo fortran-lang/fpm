@@ -2,6 +2,7 @@ module fpm_manifest_fortran
     use fpm_error, only : error_t, syntax_error, fatal_error
     use tomlf, only : toml_table, toml_key, toml_stat
     use fpm_toml, only : get_value, serializable_t, set_value, set_string
+    use fpm_strings, only : string_t, string_array_contains
     implicit none
     private
 
@@ -19,8 +20,14 @@ module fpm_manifest_fortran
         !> Form to use for all Fortran sources
         character(:), allocatable :: source_form
 
+        !> Keys the manifest sets, so that a feature can override just those
+        type(string_t), allocatable :: keys_set(:)
+
         contains
-        
+
+            !> Take the keys that another Fortran configuration sets, such as a feature's
+            procedure :: override_with
+
             !> Serialization interface
             procedure :: serializable_is_same => fortran_is_same
             procedure :: dump_to_toml
@@ -60,6 +67,8 @@ contains
         call check(table, error)
         if (allocated(error)) return
 
+        call get_keys_set(table, self%keys_set)
+
         call get_value(table, "implicit-typing", self%implicit_typing, .false., stat=stat)
 
         if (stat /= toml_stat%success) then
@@ -89,6 +98,43 @@ contains
         end select
 
     end subroutine new_fortran_config
+
+    !> List the keys of a table
+    subroutine get_keys_set(table, keys_set)
+
+        !> Instance of the TOML data structure
+        type(toml_table), intent(inout) :: table
+
+        !> Names of its keys
+        type(string_t), allocatable, intent(out) :: keys_set(:)
+
+        type(toml_key), allocatable :: list(:)
+        integer :: ikey
+
+        call table%get_keys(list)
+        allocate(keys_set(size(list)))
+        do ikey = 1, size(list)
+            keys_set(ikey)%s = list(ikey)%key
+        end do
+
+    end subroutine get_keys_set
+
+    !> Take the keys that another Fortran configuration sets, such as a feature's
+    subroutine override_with(self, other)
+
+        !> Instance of the Fortran configuration
+        class(fortran_config_t), intent(inout) :: self
+
+        !> Fortran configuration whose keys take precedence
+        class(fortran_config_t), intent(in) :: other
+
+        if (.not.allocated(other%keys_set)) return
+
+        if (string_array_contains("implicit-typing", other%keys_set)) self%implicit_typing = other%implicit_typing
+        if (string_array_contains("implicit-external", other%keys_set)) self%implicit_external = other%implicit_external
+        if (string_array_contains("source-form", other%keys_set)) self%source_form = other%source_form
+
+    end subroutine override_with
 
     !> Check local schema for allowed entries
     subroutine check(table, error)
@@ -184,6 +230,8 @@ contains
     call get_value(table, "implicit-external", self%implicit_external, error, class_name)
     if (allocated(error)) return
     call get_value(table, "source-form", self%source_form)
+
+    call get_keys_set(table, self%keys_set)
 
   end subroutine load_from_toml
 
