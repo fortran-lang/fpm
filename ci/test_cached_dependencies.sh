@@ -46,8 +46,8 @@ main() {
 expect() {
     local result
     (cd main && "$fpm" run > ../output.txt)
-    # fpm may print commands before the output of the program
-    result="$(tail -n 1 output.txt | tr -d ' \r')"
+    # Messages of fpm may come before or after the output of the program
+    result="$(tr -d ' \r' < output.txt | grep -xE '[0-9]+' || true)"
     if [ "$result" != "$1" ]; then
         echo "ERROR: 'inner' returned '$result', expected '$1'"
         exit 1
