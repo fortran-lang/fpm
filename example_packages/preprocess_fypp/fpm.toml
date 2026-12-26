@@ -1,0 +1,8 @@
+name = "preprocess_fypp"
+
+[preprocess]
+[preprocess.fypp]
+macros = ["FPM_FYPP_VALUE=23"]
+
+[library]
+include-dir = ["include files"]

@@ -8,6 +8,9 @@
 !> suffixes = ["F90", "f90"]
 !> directories = ["src/feature1", "src/models"]
 !> macros = []
+!>
+!> [preprocess.fypp]
+!> macros = ["MAXRANK=4"]
 !> ```
 
 module fpm_manifest_preprocess
@@ -59,6 +62,7 @@ module fpm_manifest_preprocess
       !> Properties
       procedure :: is_cpp
       procedure :: is_fypp
+      procedure :: has_fypp
 
    end type preprocess_config_t
 
@@ -319,11 +323,15 @@ contains
        class(preprocess_config_t), intent(inout) :: this
         type(preprocess_config_t), intent(in) :: that
 
-        if (.not.that%is_cpp()) then
+        if (.not.(that%is_cpp() .or. that%is_fypp())) then
             write(stderr, '(a)') 'Warning: Preprocessor ' // that%name // &
                                  ' is not supported; will ignore it'
             return
         end if
+
+         if (allocated(this%name)) then
+            if (this%name /= that%name) return
+         end if
 
         if (.not.allocated(this%name)) this%name = that%name
 
@@ -348,11 +356,17 @@ contains
        if (allocated(this%name)) is_cpp = this%name == "cpp"
     end function is_cpp
 
-    ! Check cpp
+    ! Check fypp
     logical function is_fypp(this)
        class(preprocess_config_t), intent(in) :: this
        is_fypp = .false.
        if (allocated(this%name)) is_fypp = this%name == "fypp"
     end function is_fypp
+
+    !> Whether fypp preprocessing is enabled in this (possibly merged) configuration
+    logical function has_fypp(this)
+       class(preprocess_config_t), intent(in) :: this
+      has_fypp = this%is_fypp()
+    end function has_fypp
 
 end module fpm_manifest_preprocess

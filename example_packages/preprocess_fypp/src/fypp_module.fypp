@@ -1,0 +1,5 @@
+module fypp_module
+    implicit none
+    integer, parameter :: fypp_value = ${FPM_FYPP_VALUE}$
+#:include "fypp_include.inc"
+end module fypp_module
