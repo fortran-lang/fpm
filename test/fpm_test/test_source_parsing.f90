@@ -66,7 +66,8 @@ contains
             & new_unittest("define-without-trailing-space", test_define_no_trailing_space), &
             & new_unittest("macro-case-sensitivity", test_macro_case_sensitivity), &
             & new_unittest("if-macro-truthy", test_if_macro_truthy), &
-            & new_unittest("if-macro-truthy-from-define", test_if_macro_truthy_from_define) &
+            & new_unittest("if-macro-truthy-from-define", test_if_macro_truthy_from_define), &
+            & new_unittest("empty-file-preprocessed", test_empty_file_preprocessed) &
             ]
 
     end subroutine collect_source_parsing
@@ -2344,6 +2345,33 @@ contains
         end if
 
     end subroutine test_macro_case_sensitivity
+
+    !> An empty source file is accepted with preprocessing too
+    subroutine test_empty_file_preprocessed(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        integer :: unit
+        character(:), allocatable :: temp_file
+        type(srcfile_t) :: f_source
+        type(preprocess_config_t) :: cpp_config
+
+        allocate(temp_file, source=get_temp_filename())
+        open(file=temp_file, newunit=unit)
+        close(unit)
+
+        call cpp_config%new([string_t::])
+        cpp_config%name = "cpp"
+
+        f_source = parse_f_source(temp_file, error, preprocess=cpp_config)
+        if (allocated(error)) return
+
+        if (size(f_source%modules_used) /= 0) then
+            call test_failed(error, 'An empty file uses no modules')
+        end if
+
+    end subroutine test_empty_file_preprocessed
 
     !> Test #if MACRO truthy evaluation per CPP semantics
     !> Per CPP: undefined=0, MACRO=0 is false, MACRO=1 is true, MACRO=non-zero is true
