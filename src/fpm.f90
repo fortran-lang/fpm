@@ -360,16 +360,16 @@ subroutine build_model(model, settings, package_config, error)
     end if
 end subroutine build_model
 
-!> Helper: safely get string from either CLI or package, with fallback
-pure function assemble_flags(cli_flag, package_flag, fallback) result(flags)
-    character(len=*), optional, intent(in) :: cli_flag, package_flag, fallback
+!> Helper: join the groups of flags that are present, in the given order
+pure function assemble_flags(first, second, third) result(flags)
+    character(len=*), optional, intent(in) :: first, second, third
     character(len=:), allocatable :: flags
     
     allocate(character(len=0) :: flags)
 
-    if (present(cli_flag))     flags = flags // ' ' // trim(cli_flag)
-    if (present(package_flag)) flags = flags // ' ' // trim(package_flag)
-    if (present(fallback))     flags = flags // ' ' // trim(fallback)
+    if (present(first))  flags = flags // ' ' // trim(first)
+    if (present(second)) flags = flags // ' ' // trim(second)
+    if (present(third))  flags = flags // ' ' // trim(third)
 
 end function assemble_flags
 
@@ -418,10 +418,13 @@ subroutine new_compiler_flags(model, settings, package)
         
     endif
         
-    model%fortran_compile_flags = assemble_flags(settings%flag,    package%flags, fallback)
-    model%c_compile_flags       = assemble_flags(settings%cflag,   package%c_flags)
-    model%cxx_compile_flags     = assemble_flags(settings%cxxflag, package%cxx_flags)
-    model%link_flags            = assemble_flags(settings%ldflag,  package%link_time_flags)
+    ! Compilers use the last of two conflicting options: user flags go after the profile flags
+    model%fortran_compile_flags = assemble_flags(package%flags, fallback, settings%flag)
+    model%c_compile_flags       = assemble_flags(package%c_flags, settings%cflag)
+    model%cxx_compile_flags     = assemble_flags(package%cxx_flags, settings%cxxflag)
+
+    ! Linkers search directories and libraries in order: user flags go first
+    model%link_flags            = assemble_flags(settings%ldflag, package%link_time_flags)
 
 end subroutine new_compiler_flags
 

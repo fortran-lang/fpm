@@ -1666,6 +1666,36 @@ contains
             return
         end if
 
+        ! CLI compile flags come after the package flags, so that they win over them
+        package%c_flags = "-O3"
+        package%cxx_flags = "-O3"
+        package%link_time_flags = "-Lpackage"
+        settings%cflag = "-O0"
+        settings%cxxflag = "-O0"
+        settings%ldflag = "-Lcli"
+        call new_compiler_flags(model, settings, package)
+
+        if (index(model%fortran_compile_flags, "-O1") < index(model%fortran_compile_flags, "-O3")) then
+            call test_failed(error, "Expected CLI Fortran flags after the package flags")
+            return
+        end if
+
+        if (index(model%c_compile_flags, "-O0") < index(model%c_compile_flags, "-O3")) then
+            call test_failed(error, "Expected CLI C flags after the package flags")
+            return
+        end if
+
+        if (index(model%cxx_compile_flags, "-O0") < index(model%cxx_compile_flags, "-O3")) then
+            call test_failed(error, "Expected CLI C++ flags after the package flags")
+            return
+        end if
+
+        ! CLI link flags stay first, so that their directories are searched first
+        if (index(model%link_flags, "-Lcli") > index(model%link_flags, "-Lpackage")) then
+            call test_failed(error, "Expected CLI link flags before the package flags")
+            return
+        end if
+
         ! Clean up - file was already closed after writing
 
     end subroutine test_feature_compiler_flags_integration
