@@ -1593,7 +1593,7 @@ subroutine set_output_dir(self, output_dir)
 end subroutine set_output_dir
 
 !> Digest of the target inputs: the digest of its source file, if any, combined
-!> with those of its dependencies, in an order-independent way.
+!> with those of its dependencies, in an order-independent way, and its link flags.
 !> The digests of the dependencies must be computed first
 pure function compute_digest(self) result(digest)
     class(build_target_t), intent(in) :: self
@@ -1613,6 +1613,8 @@ pure function compute_digest(self) result(digest)
         bytes = transfer(dep_digests(i), bytes)
         digest = fnv_1a(bytes, digest)
     end do
+
+    if (allocated(self%link_flags)) digest = fnv_1a(self%link_flags, digest)
 
 end function compute_digest
 
