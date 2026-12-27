@@ -26,7 +26,7 @@ use fpm_model, only: srcfile_t, &
                     FPM_SCOPE_DEP, FPM_SCOPE_APP, FPM_SCOPE_TEST, FPM_UNIT_CPPSOURCE
 use fpm_manifest_preprocess, only: preprocess_config_t
 use fpm_filesystem, only: read_lines, read_lines_expanded, exists, join_path, parent_dir, &
-    canon_path
+    canon_path, getfile
 implicit none
 
 private
@@ -145,7 +145,8 @@ recursive subroutine add_include_digest(filename, include_dirs, digest, visited)
     integer :: i, j
 
     lines = read_lines(filename)
-    if (size(lines) > 0) digest = fnv_1a(lines, digest)
+    ! Hash the text: the lines leave out blank lines and line breaks
+    if (size(lines) > 0) digest = fnv_1a(getfile(filename), digest)
     do i = 1, size(lines)
         call is_include_line(lines(i)%s, is_include, name)
         if (.not. is_include) cycle
@@ -776,8 +777,10 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
        file_lines_lower(i)%s=adjustl(lower(file_lines_lower(i)%s))
     enddo
 
+    ! Hash the text, which keeps the blank lines and line breaks that file_lines leave out,
+    ! then file_lines, which with cpp also hold the included files.
     ! fnv_1a can only be applied to non-zero-length arrays
-    if (len_trim(file_lines_lower) > 0) f_source%digest = fnv_1a(file_lines)
+    if (len_trim(file_lines_lower) > 0) f_source%digest = fnv_1a(file_lines, fnv_1a(getfile(f_filename)))
 
     do pass = 1,2
         n_use = 0
@@ -1207,7 +1210,8 @@ function parse_c_source(c_filename,error,include_dirs) result(c_source)
         return
     end if
 
-    c_source%digest = fnv_1a(file_lines)
+    ! Hash the text: the lines leave out blank lines and line breaks
+    c_source%digest = fnv_1a(getfile(c_filename))
 
     do pass = 1,2
         n_include = 0
