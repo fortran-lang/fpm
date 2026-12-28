@@ -1,13 +1,13 @@
 !> Implementation for interacting with git repositories.
 module fpm_git
     use fpm_error, only: error_t, fatal_error
-    use fpm_filesystem, only : get_temp_filename, getline, join_path, execute_and_read_output, run
+    use fpm_filesystem, only : get_temp_filename, getline, join_path, execute_and_read_output, run, delete_file
     use tomlf, only: toml_table, toml_stat
     use fpm_toml, only: serializable_t, get_value, set_value, set_string
     implicit none
 
     public :: git_target_t, git_target_default, git_target_branch, git_target_tag, git_target_revision, git_revision, &
-            & git_archive, git_matches_manifest, compressed_package_name
+            & git_archive, git_matches_manifest, git_describe, compressed_package_name
 
     !> Name of the compressed package that is generated temporarily.
     character(len=*), parameter :: compressed_package_name = 'compressed_package'
@@ -284,6 +284,52 @@ contains
         object = line(istart:iend)
 
     end subroutine git_revision
+
+
+    !> The commit that the package in `dir` is checked out at, as `git describe` names it: the
+    !> nearest annotated tag and the abbreviated hash, or the hash alone, with the suffix `-dirty`
+    !> if tracked files have uncommitted changes.
+    !>
+    !> Empty if git does not track the package's manifest. This also leaves out a dependency that
+    !> was not fetched with git, whose directory lies inside the checkout of the main package.
+    function git_describe(dir) result(commit)
+
+        !> Directory of the package
+        character(*), intent(in) :: dir
+
+        !> Name of the commit, or empty
+        character(len=:), allocatable :: commit
+
+        character(len=*), parameter :: safe = 'abcdefghijklmnopqrstuvwxyz'// &
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-/'
+        character(len=:), allocatable :: git, temp_file, line
+        integer :: stat, unit, i
+
+        commit = ''
+        git = 'git -C "'//dir//'" '
+        temp_file = get_temp_filename()
+
+        call run(git//'ls-files --error-unmatch fpm.toml', echo=.false., exitstat=stat, &
+            & verbose=.false., redirect=temp_file)
+        if (stat == 0) call run(git//'describe --always --dirty --abbrev=12', echo=.false., &
+            & exitstat=stat, verbose=.false., redirect=temp_file)
+
+        if (stat == 0) then
+            open(file=temp_file, newunit=unit, status='old', action='read', iostat=stat)
+            if (stat == 0) then
+                call getline(unit, line, stat)
+                if (stat == 0) commit = trim(line)
+                close(unit)
+            end if
+        end if
+        call delete_file(temp_file)
+
+        ! A tag may contain characters that are special to a shell or a preprocessor
+        do i = 1, len(commit)
+            if (verify(commit(i:i), safe) /= 0) commit(i:i) = '_'
+        end do
+
+    end function git_describe
 
 
     !> Show information on git target

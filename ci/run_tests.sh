@@ -480,5 +480,8 @@ bash "../ci/test_parallel_link.sh" "$fpm"
 # Test fpm processes running at the same time on one package
 bash "../ci/test_concurrent_builds.sh" "$fpm"
 
+# Test the {commit} placeholder in preprocessor macros
+bash "../ci/test_commit_macro.sh" "$fpm"
+
 # Cleanup
 rm -rf ./*/build
