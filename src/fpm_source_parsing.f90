@@ -420,10 +420,7 @@ function read_lines_with_includes(filename) result(lines)
     logical :: found_include
 
     lines = read_lines_expanded(filename)
-    if (.not. allocated(lines) .or. size(lines) == 0) then
-        allocate(lines(0))
-        return
-    end if
+    if (size(lines) == 0) return
 
     source_dir = parent_dir(filename)
     pkg_dir = parent_dir(source_dir)
