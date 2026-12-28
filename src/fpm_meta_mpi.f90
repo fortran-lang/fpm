@@ -245,9 +245,6 @@ contains
             ! Success!
             found = .true.
 
-            ! Init ms-mpi
-            call destroy(this)
-
             ! MSYS2 provides a pre-built static msmpi.dll.a library. Use that if possible
             use_prebuilt: if (msys2) then
 
@@ -567,9 +564,6 @@ contains
 
         type(version_t) :: version
         type(error_t), allocatable :: runner_error
-
-        ! Cleanup structure
-        call destroy(this)
 
         ! Get linking flags
         this%link_flags = mpi_wrapper_query(mpilib,fort_wrapper,'link',verbose,error)
