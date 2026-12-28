@@ -251,7 +251,7 @@ rm -rf ext/build installed
 pushd ext
 "$fpm" install --prefix ../installed
 popd
-"$fpm" run --target by_flag --link-flag "-Linstalled/lib -lext"
+"$fpm" test --target by_flag --link-flag "-Linstalled/lib -lext"
 "$fpm" run --target by_link --link-flag "-Linstalled/lib"
 rm -rf ext/build installed
 popd

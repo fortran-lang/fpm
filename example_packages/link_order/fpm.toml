@@ -1,7 +1,7 @@
 name = "link_order"
 
 # `by_flag` gets the library from --link-flag, `by_link` from this entry
-[[executable]]
+[[test]]
 name = "by_flag"
 main = "by_flag.f90"
 

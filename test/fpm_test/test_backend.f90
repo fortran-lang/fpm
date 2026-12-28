@@ -31,6 +31,7 @@ contains
             & new_unittest("target-sort-failed-link", test_target_sort_failed_link), &
             & new_unittest("target-sort-outdated-dependency", test_target_sort_outdated_dependency), &
             & new_unittest("target-digest-dependency-order", test_target_digest_order), &
+            & new_unittest("target-sort-link-flags", test_target_sort_link_flags), &
             & new_unittest("target-shared-sort", test_target_shared), &
             & new_unittest("schedule-targets", test_schedule_targets), &
             & new_unittest("schedule-targets-empty", test_schedule_empty), &
@@ -355,6 +356,42 @@ contains
         end if
 
     end subroutine test_target_digest_order
+
+
+    !> Check incremental rebuild after a change of the link flags only:
+    !>  the link target should be rebuilt, but not its objects
+    subroutine test_target_sort_link_flags(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(build_target_ptr), allocatable :: targets(:)
+
+        integer :: i
+
+        targets = new_test_package()
+
+        targets(1)%ptr%link_flags = "-lblas"
+        call cache_digests(targets)
+        targets(1)%ptr%link_flags = "-lopenblas"
+
+        do i=1,size(targets)
+            call sort_target(targets(i)%ptr)
+        end do
+
+        if (targets(1)%ptr%skip) then
+            call test_failed(error,"Link target is skipped although its link flags changed")
+            return
+        end if
+
+        do i=2,size(targets)
+            if (.not.targets(i)%ptr%skip) then
+                call test_failed(error,"Object is rebuilt although only link flags changed")
+                return
+            end if
+        end do
+
+    end subroutine test_target_sort_link_flags
 
 
     !> Check construction of target queue and schedule
