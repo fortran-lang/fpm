@@ -138,6 +138,8 @@ module fpm_dependency
     character(len=:), allocatable :: cache
     !> Custom path to the global config file
     character(len=:), allocatable :: path_to_config
+    !> URL replacement pairs (old, new)
+    type(string_t), allocatable :: replace_url(:)
 
   contains
 
@@ -632,6 +634,7 @@ contains
       if (allocated(dep%git) .and. dep%update) then
         if (self%verbosity > 0) write (self%unit, out_fmt) "Update:", dep%name
         proj_dir = join_path(self%dep_dir, dep%name)
+        if (allocated(self%replace_url)) call replace_git_url(dep%git%url, self%replace_url)
         call dep%git%checkout(proj_dir, error)
         if (allocated(error)) return
 
@@ -742,6 +745,7 @@ contains
       if (fetch) then
         if (dependency%update .and. self%verbosity > 0) &
           write (self%unit, out_fmt) "Update:", dependency%name
+        if (allocated(self%replace_url)) call replace_git_url(dependency%git%url, self%replace_url)
         call dependency%git%checkout(proj_dir, error)
         if (allocated(error)) return
         dependency%update = .false.
@@ -1918,5 +1922,22 @@ contains
 
     end subroutine tree_load_from_toml
 
+    !> Replace matching URL prefixes/substrings in a git dependency URL
+    subroutine replace_git_url(url, replace_url)
+        character(len=:), allocatable, intent(inout) :: url
+        type(string_t), intent(in) :: replace_url(:)
+        integer :: i, idx, n_old
+
+        if (.not. allocated(url)) return
+        do i = 1, size(replace_url) - 1, 2
+            n_old = len(replace_url(i)%s)
+            if (n_old == 0) cycle
+            idx = index(url, replace_url(i)%s)
+            do while (idx > 0)
+                url = url(:idx-1) // replace_url(i+1)%s // url(idx+n_old:)
+                idx = index(url, replace_url(i)%s)
+            end do
+        end do
+    end subroutine replace_git_url
 
 end module fpm_dependency

@@ -126,6 +126,7 @@ subroutine build_model(model, settings, package_config, error)
     ! Create dependencies
     call new_dependency_tree(model%deps, cache=join_path(settings%build_dir, "cache.toml"), &
     & path_to_config=settings%path_to_config, build_dir=settings%build_dir)
+    if (allocated(settings%replace_url)) model%deps%replace_url = settings%replace_url
 
     ! Build and resolve model dependencies
     call model%deps%add(package, error)

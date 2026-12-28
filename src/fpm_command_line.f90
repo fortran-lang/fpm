@@ -91,6 +91,7 @@ type, extends(fpm_cmd_settings)  :: fpm_build_settings
     character(len=:),allocatable :: cxxflag
     character(len=:),allocatable :: ldflag
     character(len=:),allocatable :: build_dir
+    type(string_t), allocatable :: replace_url(:)
     integer                      :: jobs=0    !> Number of targets to build at once (--jobs); 0 uses the OpenMP default
 end type
 
@@ -357,6 +358,7 @@ contains
           ' --cxx-flag:: "'//get_fpm_env(cxxflags_env, flags_default)//'"' // &
           ' --link-flag:: "'//get_fpm_env(ldflags_env, flags_default)//'"' // &
           ' --build-dir "'//get_fpm_env(build_dir_env, build_dir_default)//'"' // &
+          ' --replace-url:: " "' // &
           ' --jobs:j "'//get_fpm_env(jobs_env, jobs_default)//'"'
 
         call check_jobs_flag()
@@ -1754,6 +1756,8 @@ contains
         character(len=:), allocatable :: fflags, cflags, cxxflags, ldflags
         character(len=:), allocatable :: prof, cfg, dump, dir
         character(len=:), allocatable :: feats
+        character(len=:), allocatable :: url_tokens(:)
+        integer :: i
 
         ! Read CLI/env values (sget returns what set_args registered, including defaults)
         ! This is equivalent to check_build_vals
@@ -1825,6 +1829,18 @@ contains
         self%ldflag        = ldflags
         self%verbose       = lget('verbose')
         self%dump          = dump
+        if (specified('replace-url') .and. len_trim(sget('replace-url')) > 0) then
+            call split(sget('replace-url'), url_tokens, delimiters=' ')
+            if (mod(size(url_tokens), 2) /= 0) then
+                call fpm_stop(1, 'Error: --replace-url requires pairs of <old_url> <new_url>')
+            end if
+            allocate(self%replace_url(size(url_tokens)))
+            do i = 1, size(url_tokens)
+                self%replace_url(i)%s = trim(url_tokens(i))
+            end do
+        else
+            if (allocated(self%replace_url)) deallocate(self%replace_url)
+        end if
         if (jobs_flag_alone .and. len_trim(sget('jobs')) == 0) then
             self%jobs      = 0
         else
