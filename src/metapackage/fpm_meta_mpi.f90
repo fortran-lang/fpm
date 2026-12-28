@@ -245,9 +245,6 @@ contains
             ! Success!
             found = .true.
 
-            ! Init ms-mpi
-            call destroy(this)
-
             ! MSYS2 provides a pre-built static msmpi.dll.a library. Use that if possible
             use_prebuilt: if (msys2) then
 
