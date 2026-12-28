@@ -471,6 +471,9 @@ bash "../ci/test_features.sh" "$fpm"
 # Test incremental rebuilds after failed or partial builds
 bash "../ci/test_incremental_rebuild.sh" "$fpm"
 
+# Test revisions of dependencies that only other dependencies ask for
+bash "../ci/test_cached_dependencies.sh" "$fpm"
+
 # Preserve dots in executable names in both list-output paths
 bash "../ci/test_dotted_executable_names.sh" "$fpm"
 

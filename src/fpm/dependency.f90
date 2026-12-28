@@ -132,6 +132,8 @@ module fpm_dependency
     integer :: ndep = 0
     !> Flattend list of all dependencies
     type(dependency_node_t), allocatable :: dep(:)
+    !> Dependencies of the last run, used once a manifest asks for them
+    type(dependency_node_t), allocatable, private :: cached(:)
     !> Cache file
     character(len=:), allocatable :: cache
     !> Custom path to the global config file
@@ -352,9 +354,10 @@ contains
       if (allocated(error)) return
 
       ! Skip root node
-      do id = 2, cached%ndep
-        cached%dep(id)%cached = .true.
-        call self%add(cached%dep(id), error)
+      self%cached = cached%dep(2:cached%ndep)
+      self%cached%cached = .true.
+      do id = 2, self%ndep
+        call use_cached_dependency(self, id, error)
         if (allocated(error)) return
       end do
     end if
@@ -563,9 +566,31 @@ contains
       self%ndep = self%ndep + 1
       self%dep(self%ndep) = dependency
       self%dep(self%ndep)%update = .false.
+      call use_cached_dependency(self, self%ndep, error)
     end if
 
   end subroutine add_dependency_node
+
+  !> Compare a dependency with the one of the last run, if there is any, to
+  !> either reuse that one or mark the dependency for update
+  subroutine use_cached_dependency(self, id, error)
+    !> Instance of the dependency tree
+    class(dependency_tree_t), intent(inout) :: self
+    !> Position of the dependency in the tree
+    integer, intent(in) :: id
+    !> Error handling
+    type(error_t), allocatable, intent(out) :: error
+
+    integer :: ii
+
+    if (.not. allocated(self%cached)) return
+    do ii = 1, size(self%cached)
+      if (self%cached(ii)%name /= self%dep(id)%name) cycle
+      call self%add(self%cached(ii), error)
+      return
+    end do
+
+  end subroutine use_cached_dependency
 
   !> Add a single dependency to the dependency tree
   subroutine add_dependency(self, dependency, error)
@@ -712,10 +737,14 @@ contains
       end if
     else if (allocated(dependency%git)) then
       proj_dir = join_path(self%dep_dir, dependency%name)
-      fetch = .not. exists(proj_dir)
+      ! An outdated checkout must not add its own dependencies to the tree
+      fetch = dependency%update .or. .not. exists(proj_dir)
       if (fetch) then
+        if (dependency%update .and. self%verbosity > 0) &
+          write (self%unit, out_fmt) "Update:", dependency%name
         call dependency%git%checkout(proj_dir, error)
         if (allocated(error)) return
+        dependency%update = .false.
       end if
     else
       call dependency%get_from_registry(proj_dir, global_settings, error)
