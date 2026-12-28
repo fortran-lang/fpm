@@ -72,6 +72,7 @@ contains
         & new_unittest("local-registry-unspecified-no-versions", local_registry_unspecified_no_versions, should_fail=.true.), &
         & new_unittest("local-registry-unspecified-no-manifest", local_registry_unspecified_no_manifest, should_fail=.true.), &
         & new_unittest("local-registry-unspecified-has-manifest", local_registry_unspecified_has_manifest), &
+        & new_unittest("local-registry-prefers-release", local_registry_prefers_release), &
         & new_unittest("cache-specified-version-found", cache_specified_version_found), &
         & new_unittest("specified-version-not-found-in-cache", registry_specified_version_not_found_in_cache), &
         & new_unittest("registry-specified-version-not-exists", registry_specified_version_not_exists, should_fail=.true.), &
@@ -1347,6 +1348,58 @@ contains
     call delete_tmp_folder
 
   end subroutine local_registry_unspecified_has_manifest
+
+  !> Without a requested version, a pre-release is only used if there is no release
+  subroutine local_registry_prefers_release(error)
+    type(error_t), allocatable, intent(out) :: error
+
+    type(toml_table) :: table
+    type(dependency_node_t) :: node
+    type(fpm_global_settings) :: global_settings
+    character(len=:), allocatable :: target_dir, cwd, pkg_dir
+    character(len=*), parameter :: versions(*) = [character(len=16) :: &
+      & '1.3.0-alpha.9', '1.3.0-alpha.10', '1.2.0', '1.2.1', '2.0.0-beta']
+    type(toml_table), pointer :: child
+    integer :: i
+
+    call new_table(table)
+    table%key = 'test-dep'
+    call set_value(table, 'namespace', 'test-org')
+
+    call new_dependency(node%dependency_config_t, table, error=error)
+    if (allocated(error)) return
+
+    call get_current_directory(cwd, error)
+    if (allocated(error)) return
+
+    call new_table(table)
+    call add_table(table, 'registry', child)
+    call set_value(child, 'path', 'cache')
+    pkg_dir = join_path(tmp_folder, 'cache', 'test-org', 'test-dep')
+
+    call delete_tmp_folder
+    do i = 1, size(versions)
+      call mkdir(join_path(pkg_dir, trim(versions(i))))
+      call filewrite(join_path(pkg_dir, trim(versions(i)), 'fpm.toml'), [''])
+
+      ! Only the two pre-releases of 1.3.0 are there at first
+      if (i /= 2 .and. i /= size(versions)) cycle
+
+      call setup_global_settings(global_settings, error)
+      if (allocated(error)) exit
+      call get_registry_settings(child, global_settings, error)
+      if (allocated(error)) exit
+      call node%get_from_registry(target_dir, global_settings, error)
+      if (allocated(error)) exit
+
+      if (target_dir /= join_path(cwd, pkg_dir, trim(versions(merge(2, 4, i == 2))))) then
+        call test_failed(error, "Wrong version selected: '"//target_dir//"'"); exit
+      end if
+    end do
+
+    call delete_tmp_folder
+
+  end subroutine local_registry_prefers_release
 
   !> Version specified in manifest, version found in cache.
   subroutine cache_specified_version_found(error)

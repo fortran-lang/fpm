@@ -1,0 +1,5 @@
+name = "version_prerelease"
+version = "4.0.0-alpha.1"
+
+[dependencies]
+dep.path = "dep"

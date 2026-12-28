@@ -16,6 +16,12 @@ module fpm_versioning
         !> Version numbers found
         integer, allocatable :: num(:)
 
+        !> Pre-release identifiers, "alpha.1" in "1.0.0-alpha.1"
+        character(len=:), allocatable :: prerelease
+
+        !> Build metadata, "dev" in "1.0.0+dev"
+        character(len=:), allocatable :: build
+
     contains
 
         generic :: operator(==) => equals
@@ -40,6 +46,9 @@ module fpm_versioning
         generic :: operator(.match.) => match
         procedure, private :: match
 
+        !> Whether the version has pre-release identifiers
+        procedure :: is_prerelease
+
         !> Create a printable string from a version data type
         procedure :: s
 
@@ -48,6 +57,12 @@ module fpm_versioning
 
     !> Arbitrary internal limit of the version parser
     integer, parameter :: max_limit = 3
+
+    character(len=*), parameter :: digit_chars = '0123456789'
+
+    !> Characters allowed in pre-release and build identifiers
+    character(len=*), parameter :: identifier_chars = digit_chars// &
+        & 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-'
 
 
     interface new_version
@@ -73,7 +88,8 @@ contains
     end subroutine new_version_from_int
 
 
-    !> Create a new version from a string
+    !> Create a new version from a string: up to three numbers, optionally followed by
+    !> pre-release identifiers and build metadata as in semantic versioning (https://semver.org)
     subroutine new_version_from_string(self, string, error)
 
         !> Instance of the versioning data
@@ -86,16 +102,24 @@ contains
         type(error_t), allocatable, intent(out) :: error
 
         integer :: istart, iend, stat, nn
+        integer :: ncore, ipre, ibuild
         integer :: num(max_limit)
         logical :: is_number
+
+        ! Positions of the "-" and "+" that end the version numbers
+        ibuild = index(string, '+')
+        if (ibuild == 0) ibuild = len(string) + 1
+        ipre = index(string(:ibuild-1), '-')
+        if (ipre == 0) ipre = ibuild
+        ncore = ipre - 1
 
         nn = 0
         iend = 0
         istart = 0
         is_number = .false.
 
-        do while(iend < len(string))
-            call next(string, istart, iend, is_number, error)
+        do while(iend < ncore)
+            call next(string, ncore, istart, iend, is_number, error)
             if (allocated(error)) exit
             if (is_number) then
                 if (nn >= max_limit) then
@@ -119,16 +143,104 @@ contains
             return
         end if
 
+        if (ipre < ibuild) then
+            call check_identifiers(string, ipre + 1, ibuild - 1, .true., error)
+            if (allocated(error)) return
+        end if
+        if (ibuild <= len(string)) then
+            call check_identifiers(string, ibuild + 1, len(string), .false., error)
+            if (allocated(error)) return
+        end if
+
         call new_version(self, num(:nn))
+        if (ipre < ibuild) self%prerelease = string(ipre+1:ibuild-1)
+        if (ibuild <= len(string)) self%build = string(ibuild+1:)
 
     end subroutine new_version_from_string
 
 
-    !> Tokenize a version string
-    subroutine next(string, istart, iend, is_number, error)
+    !> Check the dot-separated identifiers in string(istart:iend)
+    subroutine check_identifiers(string, istart, iend, prerelease, error)
 
         !> String describing the version information
         character(len=*), intent(in) :: string
+
+        !> First and last character of the identifiers
+        integer, intent(in) :: istart, iend
+
+        !> Pre-release identifiers, where numbers must not have leading zeros
+        logical, intent(in) :: prerelease
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        integer :: first, last, invalid
+
+        first = istart
+        do
+            last = identifier_end(string(:iend), first)
+            if (last < first) then
+                call token_error(error, string, first, first, &
+                    & "Expected an identifier in version number")
+                return
+            end if
+            invalid = verify(string(first:last), identifier_chars)
+            if (invalid > 0) then
+                call token_error(error, string, first + invalid - 1, first + invalid - 1, &
+                    & "Invalid character in version number")
+                return
+            end if
+            if (prerelease .and. last > first .and. string(first:first) == '0' &
+                & .and. is_numeric(string(first:last))) then
+                call token_error(error, string, first, last, &
+                    & "Leading zero in pre-release version number")
+                return
+            end if
+            if (last >= iend) return
+            first = last + 2
+        end do
+
+    end subroutine check_identifiers
+
+
+    !> Last character of the dot-separated identifier that starts at first
+    pure integer function identifier_end(string, first) result(last)
+
+        !> Dot-separated identifiers
+        character(len=*), intent(in) :: string
+
+        !> First character of the identifier
+        integer, intent(in) :: first
+
+        last = index(string(first:), '.')
+        if (last == 0) then
+            last = len(string)
+        else
+            last = first + last - 2
+        end if
+
+    end function identifier_end
+
+
+    !> Whether an identifier only has digits
+    pure logical function is_numeric(identifier)
+
+        !> Pre-release identifier
+        character(len=*), intent(in) :: identifier
+
+        is_numeric = verify(identifier, digit_chars) == 0
+
+    end function is_numeric
+
+
+    !> Tokenize a version string
+    subroutine next(string, nn, istart, iend, is_number, error)
+
+        !> String describing the version information
+        character(len=*), intent(in) :: string
+
+        !> Length of the leading part of the string to tokenize
+        integer, intent(in) :: nn
 
         !> Start of last token, start of next token on exit
         integer, intent(inout) :: istart
@@ -142,12 +254,11 @@ contains
         !> Error handling
         type(error_t), allocatable, intent(out) :: error
 
-        integer :: ii, nn
+        integer :: ii
         logical :: was_number
         character :: tok
 
         was_number = is_number
-        nn = len(string)
 
         if (iend >= nn) then
             istart = nn
@@ -244,10 +355,25 @@ contains
             string = '0'
         end if
 
+        if (allocated(self%prerelease)) string = string // '-' // self%prerelease
+        if (allocated(self%build)) string = string // '+' // self%build
+
     end function s
 
 
-    !> Check to version numbers for equality
+    !> Whether the version has pre-release identifiers
+    elemental logical function is_prerelease(self)
+
+        !> Version number
+        class(version_t), intent(in) :: self
+
+        is_prerelease = allocated(self%prerelease)
+
+    end function is_prerelease
+
+
+    !> Check two version numbers for equality. Build metadata does not affect the order of
+    !> two versions, but versions with different build metadata are not equal.
     elemental function equals(lhs, rhs) result(is_equal)
 
         !> First version number
@@ -262,6 +388,12 @@ contains
         is_equal = .not.(lhs > rhs)
         if (is_equal) then
             is_equal = .not.(rhs > lhs)
+        end if
+        if (is_equal) then
+            is_equal = allocated(lhs%build) .eqv. allocated(rhs%build)
+        end if
+        if (is_equal .and. allocated(lhs%build)) then
+            is_equal = lhs%build == rhs%build
         end if
 
     end function equals
@@ -279,10 +411,7 @@ contains
         !> Version mismatch
         logical :: not_equal
 
-        not_equal = lhs > rhs
-        if (.not.not_equal) then
-            not_equal = rhs > lhs
-        end if
+        not_equal = .not.(lhs == rhs)
 
     end function not_equals
 
@@ -299,24 +428,68 @@ contains
         !> First version is greater
         logical :: is_greater
 
-        integer :: ii, lhs_size, rhs_size
+        integer :: ii
 
-        do ii = 1, min(ndigits(lhs),ndigits(rhs))
-            if (lhs%num(ii) /= rhs%num(ii)) then
-                is_greater = lhs%num(ii) > rhs%num(ii)
+        do ii = 1, max(ndigits(lhs), ndigits(rhs))
+            if (subversion(lhs, ii) /= subversion(rhs, ii)) then
+                is_greater = subversion(lhs, ii) > subversion(rhs, ii)
                 return
             end if
         end do
 
-        is_greater = ndigits(lhs) > ndigits(rhs)
-        if (is_greater) then
-            do ii = ndigits(rhs) + 1, ndigits(lhs)
-                is_greater = lhs%num(ii) > 0
-                if (is_greater) return
-            end do
+        ! With the same numbers, a pre-release comes before the release
+        if (allocated(lhs%prerelease) .and. allocated(rhs%prerelease)) then
+            is_greater = compare_prerelease(lhs%prerelease, rhs%prerelease) > 0
+        else
+            is_greater = allocated(rhs%prerelease)
         end if
 
     end function greater
+
+
+    !> Order of two lists of pre-release identifiers: negative if lhs comes before rhs,
+    !> zero if they are the same, positive if lhs comes after rhs
+    pure integer function compare_prerelease(lhs, rhs) result(order)
+
+        !> First and second list of dot-separated identifiers
+        character(len=*), intent(in) :: lhs, rhs
+
+        integer :: lfirst, llast, rfirst, rlast
+
+        lfirst = 1
+        rfirst = 1
+        do while (lfirst <= len(lhs) .and. rfirst <= len(rhs))
+            llast = identifier_end(lhs, lfirst)
+            rlast = identifier_end(rhs, rfirst)
+            order = compare_identifier(lhs(lfirst:llast), rhs(rfirst:rlast))
+            if (order /= 0) return
+            lfirst = llast + 2
+            rfirst = rlast + 2
+        end do
+
+        ! All shared identifiers are the same, the longer list comes last
+        order = merge(1, 0, lfirst <= len(lhs)) - merge(1, 0, rfirst <= len(rhs))
+
+    end function compare_prerelease
+
+
+    !> Order of two pre-release identifiers, see compare_prerelease for the result
+    pure integer function compare_identifier(lhs, rhs) result(order)
+
+        !> First and second identifier
+        character(len=*), intent(in) :: lhs, rhs
+
+        if (is_numeric(lhs) .neqv. is_numeric(rhs)) then
+            ! Numbers come before alphanumeric identifiers
+            order = merge(-1, 1, is_numeric(lhs))
+        else if (is_numeric(lhs) .and. len(lhs) /= len(rhs)) then
+            ! There are no leading zeros, so the longer number is larger
+            order = len(lhs) - len(rhs)
+        else
+            order = merge(1, 0, lgt(lhs, rhs)) - merge(1, 0, llt(lhs, rhs))
+        end if
+
+    end function compare_identifier
 
 
     !> Relative comparison of two versions
@@ -382,13 +555,15 @@ contains
         !> Version match following semantic versioning rules
         logical :: match
 
-        type(version_t) :: tmp
+        type(version_t) :: tmp, core
 
         match = .not.(rhs > lhs)
         if (match) then
             tmp%num = rhs%num
             tmp%num(size(tmp%num)) = tmp%num(size(tmp%num)) + 1
-            match = tmp > lhs
+            ! Compare the numbers only: 1.1.0-alpha does not match 1.0
+            core%num = lhs%num
+            match = tmp > core
         end if
 
     end function match
@@ -404,6 +579,20 @@ contains
        end if
 
     end function ndigits
+
+    !> Subversion number at a given position, zero if there is none
+    elemental integer function subversion(self, ii)
+
+        !> Version number
+        class(version_t), intent(in) :: self
+
+        !> Position of the subversion number
+        integer, intent(in) :: ii
+
+        subversion = 0
+        if (ii <= ndigits(self)) subversion = self%num(ii)
+
+    end function subversion
 
     ! Extract canonical version flags "1.0.0" or "1.0" as the first instance inside a text
     ! (whatever long) using regex
