@@ -583,6 +583,8 @@ contains
         type(string_t), pointer :: want_features(:)
         logical :: apply_default
         class(library_config_t), allocatable :: own_library
+        class(build_config_t), allocatable :: own_build
+        class(fortran_config_t), allocatable :: own_fortran
 
         ! Validate that both profile and features are not specified simultaneously
         if (present(profile) .and. present(features)) then
@@ -596,6 +598,10 @@ contains
         ! Set the package's own library aside (fpm also creates one when it finds src/ or
         ! include/): one of the active features may set library keys, which override it
         if (allocated(cfg%library)) call move_alloc(cfg%library, own_library)
+
+        ! Same for [build] and [fortran]: a feature overrides only the keys it sets
+        if (allocated(cfg%build)) call move_alloc(cfg%build, own_build)
+        if (allocated(cfg%fortran)) call move_alloc(cfg%fortran, own_fortran)
 
         ! Determine which features to apply and whether to include the "default" profile.
         ! Default profile features are applied when:
@@ -660,6 +666,17 @@ contains
         if (allocated(own_library)) then
             if (allocated(cfg%library)) call own_library%override_with(cfg%library)
             call move_alloc(own_library, cfg%library)
+        end if
+
+        ! Build and Fortran keys set by an active feature override the package's own
+        if (allocated(own_build)) then
+            if (allocated(cfg%build)) call own_build%override_with(cfg%build)
+            call move_alloc(own_build, cfg%build)
+        end if
+
+        if (allocated(own_fortran)) then
+            if (allocated(cfg%fortran)) call own_fortran%override_with(cfg%fortran)
+            call move_alloc(own_fortran, cfg%fortran)
         end if
 
         ! Ensure allocatable fields are always allocated with default values if not already set

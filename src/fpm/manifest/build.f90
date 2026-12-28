@@ -11,7 +11,7 @@
 !>```
 module fpm_manifest_build
     use fpm_error, only : error_t, syntax_error, fatal_error
-    use fpm_strings, only : string_t, len_trim, is_valid_module_prefix, operator(==)
+    use fpm_strings, only : string_t, len_trim, is_valid_module_prefix, string_array_contains, operator(==)
     use tomlf, only: toml_table, toml_key, toml_stat
     use fpm_toml, only : serializable_t, get_value, get_list, set_value, set_string, set_list
 
@@ -42,7 +42,13 @@ module fpm_manifest_build
         !> External modules to use
         type(string_t), allocatable :: external_modules(:)
 
+        !> Keys the manifest sets, so that a feature can override just those
+        type(string_t), allocatable :: keys_set(:)
+
     contains
+
+        !> Take the keys that another build configuration sets, such as a feature's
+        procedure :: override_with
 
         !> Print information on this instance
         procedure :: info
@@ -79,6 +85,8 @@ contains
 
         call check(table, package_name, error)
         if (allocated(error)) return
+
+        call get_keys_set(table, self%keys_set)
 
         call get_value(table, "auto-executables", self%auto_executables, .true., stat=stat)
 
@@ -137,6 +145,66 @@ contains
         if (allocated(error)) return
 
     end subroutine new_build_config
+
+    !> List the keys of a table
+    subroutine get_keys_set(table, keys_set)
+
+        !> Instance of the TOML data structure
+        type(toml_table), intent(inout) :: table
+
+        !> Names of its keys
+        type(string_t), allocatable, intent(out) :: keys_set(:)
+
+        type(toml_key), allocatable :: list(:)
+        integer :: ikey
+
+        call table%get_keys(list)
+        allocate(keys_set(size(list)))
+        do ikey = 1, size(list)
+            keys_set(ikey)%s = list(ikey)%key
+        end do
+
+    end subroutine get_keys_set
+
+    !> Take the keys that another build configuration sets, such as a feature's.
+    !> The lists of libraries and external modules are added to, not replaced.
+    subroutine override_with(self, other)
+
+        !> Instance of the build configuration
+        class(build_config_t), intent(inout) :: self
+
+        !> Build configuration whose keys take precedence
+        class(build_config_t), intent(in) :: other
+
+        if (.not.allocated(other%keys_set)) return
+
+        if (string_array_contains("auto-executables", other%keys_set)) self%auto_executables = other%auto_executables
+        if (string_array_contains("auto-examples", other%keys_set)) self%auto_examples = other%auto_examples
+        if (string_array_contains("auto-tests", other%keys_set)) self%auto_tests = other%auto_tests
+
+        if (string_array_contains("module-naming", other%keys_set)) then
+            self%module_naming = other%module_naming
+            if (allocated(self%module_prefix%s)) deallocate(self%module_prefix%s)
+            if (allocated(other%module_prefix%s)) self%module_prefix%s = other%module_prefix%s
+        end if
+
+        if (allocated(other%link)) then
+            if (allocated(self%link)) then
+                self%link = [self%link, other%link]
+            else
+                self%link = other%link
+            end if
+        end if
+
+        if (allocated(other%external_modules)) then
+            if (allocated(self%external_modules)) then
+                self%external_modules = [self%external_modules, other%external_modules]
+            else
+                self%external_modules = other%external_modules
+            end if
+        end if
+
+    end subroutine override_with
 
     !> Check local schema for allowed entries
     subroutine check(table, package_name, error)
@@ -294,6 +362,8 @@ contains
         type(error_t), allocatable, intent(out) :: error
 
         integer :: stat
+
+        call get_keys_set(table, self%keys_set)
 
         call get_value(table, "auto-executables", self%auto_executables, error, class_name)
         if (allocated(error)) return
