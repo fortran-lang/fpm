@@ -77,6 +77,21 @@ archive_out=$("$fpm" publish --token abc --dry-run -C "$archive_dir")
 grep -q "Dry run successful" <<< "$archive_out"
 rm -rf "$archive_dir"
 
+# A '"' in an FPM_ environment variable reaches the compiler, instead of stopping fpm with exit status 0 (#1476)
+env_dir=$(mktemp -d)
+mkdir "$env_dir/app"
+printf 'name = "env_quote"\n[preprocess]\n[preprocess.cpp]\n' > "$env_dir/fpm.toml"
+printf 'program main\n  print *, V\nend program main\n' > "$env_dir/app/main.f90"
+pushd "$env_dir"
+# The quotes are removed when the compiler's command line is parsed, so the program prints 1
+env_out=$(FPM_FFLAGS='-DV="1"' "$fpm" run)
+grep -qx 1 <<< "$(tr -d ' \r' <<< "$env_out")"
+# The command line still takes precedence over the environment
+env_out=$(FPM_FFLAGS='-DV="1"' "$fpm" run --flag '-DV=2')
+grep -qx 2 <<< "$(tr -d ' \r' <<< "$env_out")"
+popd
+rm -rf "$env_dir"
+
 pushd hello_fpm
 "$fpm" build
 "$fpm" run --target hello_fpm
