@@ -300,6 +300,10 @@ pushd preprocess_cpp_suffix
 "$fpm" run
 popd
 
+pushd preprocess_cpp_include_dir
+"$fpm" run
+popd
+
 pushd preprocess_per_dependency
 "$fpm" run
 
