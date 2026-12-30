@@ -113,14 +113,25 @@ subroutine is_include_line(line, is_include, include_name)
 end subroutine is_include_line
 
 !> Find include file in standard locations
-!> Searches: source directory first, then package's include directory
-function find_include_file(name, src_dir, pkg_dir) result(path)
+!> Searches: source directory first, then the include directories, then package's include directory
+function find_include_file(name, src_dir, pkg_dir, include_dirs) result(path)
     character(*), intent(in) :: name, src_dir, pkg_dir
+    type(string_t), optional, intent(in) :: include_dirs(:)
     character(:), allocatable :: path
+
+    integer :: i
 
     ! Try source directory first
     path = join_path(src_dir, name)
     if (exists(path)) return
+
+    ! Try the include directories searched by the compiler
+    if (present(include_dirs)) then
+        do i = 1, size(include_dirs)
+            path = join_path(include_dirs(i)%s, name)
+            if (exists(path)) return
+        end do
+    end if
 
     ! Try package's include directory (../include from source dir)
     path = join_path(pkg_dir, join_path("include", name))
@@ -409,9 +420,10 @@ end subroutine insert_lines
 
 !> Read source file lines with include files embedded inline
 !> Replaces both CPP `#include "file"` and Fortran `include "file"` with file contents
-!> Searches in: source directory, ../include (default fpm include dir)
-function read_lines_with_includes(filename) result(lines)
+!> Searches in: source directory, include_dirs, ../include (default fpm include dir)
+function read_lines_with_includes(filename, include_dirs) result(lines)
     character(*), intent(in) :: filename
+    type(string_t), optional, intent(in) :: include_dirs(:)
     type(string_t), allocatable :: lines(:)
 
     type(string_t), allocatable :: include_lines(:)
@@ -430,7 +442,7 @@ function read_lines_with_includes(filename) result(lines)
         call is_include_line(lines(i)%s, found_include, include_name)
 
         if (found_include) then
-            include_path = find_include_file(include_name, source_dir, pkg_dir)
+            include_path = find_include_file(include_name, source_dir, pkg_dir, include_dirs)
             if (len_trim(include_path) > 0) then
                 include_lines = read_lines(include_path)
                 if (allocated(include_lines) .and. size(include_lines) > 0) then
@@ -734,7 +746,8 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
     character(*), intent(in) :: f_filename
     type(error_t), allocatable, intent(out) :: error
     type(preprocess_config_t), optional, intent(in) :: preprocess
-    !> Include directories searched by the compiler: the digest then covers the included files
+    !> Include directories searched by the compiler: used to find the macros defined in
+    !> headers, and the digest then covers the included files
     type(string_t), optional, intent(in) :: include_dirs(:)
     type(srcfile_t) :: f_source
 
@@ -761,7 +774,7 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
 
     ! Read file with #include directives expanded inline (for CPP parsing)
     if (cpp_conditional_parsing) then
-        file_lines = read_lines_with_includes(f_filename)
+        file_lines = read_lines_with_includes(f_filename, include_dirs)
     else
         file_lines = read_lines_expanded(f_filename)
     end if

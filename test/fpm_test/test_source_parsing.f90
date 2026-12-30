@@ -1,7 +1,8 @@
 !> Define tests for the `fpm_sources` module (parsing routines)
 module test_source_parsing
     use testsuite, only : new_unittest, unittest_t, error_t, test_failed
-    use fpm_filesystem, only: get_temp_filename
+    use fpm_filesystem, only: get_temp_filename, join_path, mkdir, os_delete_dir
+    use fpm_environment, only: os_is_unix
     use fpm_source_parsing, only: parse_f_source, parse_c_source, parse_use_statement
     use fpm_model, only: srcfile_t, FPM_UNIT_PROGRAM, FPM_UNIT_MODULE, &
                          FPM_UNIT_SUBMODULE, FPM_UNIT_SUBPROGRAM, FPM_UNIT_CSOURCE, &
@@ -67,7 +68,8 @@ contains
             & new_unittest("macro-case-sensitivity", test_macro_case_sensitivity), &
             & new_unittest("if-macro-truthy", test_if_macro_truthy), &
             & new_unittest("if-macro-truthy-from-define", test_if_macro_truthy_from_define), &
-            & new_unittest("empty-file-preprocessed", test_empty_file_preprocessed) &
+            & new_unittest("empty-file-preprocessed", test_empty_file_preprocessed), &
+            & new_unittest("define-in-include-dir-header", test_define_in_include_dir_header) &
             ]
 
     end subroutine collect_source_parsing
@@ -2653,6 +2655,56 @@ contains
         end if
 
     end subroutine test_if_macro_truthy_from_define
+
+    !> Check that macros defined in a header found through the include directories are used
+    subroutine test_define_in_include_dir_header(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        integer :: unit
+        character(:), allocatable :: temp_file, include_dir
+        type(srcfile_t) :: f_source
+        type(preprocess_config_t) :: cpp_config
+
+        allocate(temp_file, source=get_temp_filename())
+        include_dir = temp_file//'_config'
+        call mkdir(include_dir, echo=.false.)
+
+        open(file=join_path(include_dir, 'options.h'), newunit=unit)
+        write(unit, '(a)') '#define ENABLED 1'
+        close(unit)
+
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') &
+            & '#include "options.h"', &
+            & 'program test', &
+            & '#ifdef ENABLED', &
+            & 'use enabled_module', &
+            & '#else', &
+            & 'use absent_module', &
+            & '#endif', &
+            & 'end program test'
+        close(unit)
+
+        call cpp_config%new([string_t::])
+        cpp_config%name = "cpp"
+
+        f_source = parse_f_source(temp_file, error, preprocess=cpp_config, &
+            & include_dirs=[string_t(include_dir)])
+        call os_delete_dir(os_is_unix(), include_dir, echo=.false.)
+        if (allocated(error)) return
+
+        if (.not.('enabled_module' .in. f_source%modules_used)) then
+            call test_failed(error, 'The macro defined in the header should be found')
+            return
+        end if
+
+        if ('absent_module' .in. f_source%modules_used) then
+            call test_failed(error, 'The module in the inactive branch should not be used')
+        end if
+
+    end subroutine test_define_in_include_dir_header
 
 
 end module test_source_parsing

@@ -1,0 +1,6 @@
+name = "preprocess_cpp_include_dir"
+
+[library]
+include-dir = ["config"]
+
+[preprocess.cpp]
