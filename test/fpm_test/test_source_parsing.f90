@@ -6,7 +6,8 @@ module test_source_parsing
     use fpm_model, only: srcfile_t, FPM_UNIT_PROGRAM, FPM_UNIT_MODULE, &
                          FPM_UNIT_SUBMODULE, FPM_UNIT_SUBPROGRAM, FPM_UNIT_CSOURCE, &
                          FPM_UNIT_CPPSOURCE, FPM_UNIT_NAME
-    use fpm_strings, only: operator(.in.), lower, string_t
+    use fpm_strings, only: operator(.in.), lower, string_t, fnv_1a
+    use iso_fortran_env, only: int64
     use fpm_error, only: file_parse_error, fatal_error
     use fpm_manifest_preprocess, only: preprocess_config_t
     implicit none
@@ -67,7 +68,8 @@ contains
             & new_unittest("macro-case-sensitivity", test_macro_case_sensitivity), &
             & new_unittest("if-macro-truthy", test_if_macro_truthy), &
             & new_unittest("if-macro-truthy-from-define", test_if_macro_truthy_from_define), &
-            & new_unittest("empty-file-preprocessed", test_empty_file_preprocessed) &
+            & new_unittest("empty-file-preprocessed", test_empty_file_preprocessed), &
+            & new_unittest("source-digest-line-breaks", test_source_digest_line_breaks) &
             ]
 
     end subroutine collect_source_parsing
@@ -2653,6 +2655,61 @@ contains
         end if
 
     end subroutine test_if_macro_truthy_from_define
+
+
+    !> Line breaks (including blank lines) must affect the source digest (#1466)
+    subroutine test_source_digest_line_breaks(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        integer(int64) :: d_split, d_joined, d_blank, d_blank_again
+        integer :: unit
+        character(:), allocatable :: temp_file
+        type(srcfile_t), allocatable :: f_source
+
+        d_split  = fnv_1a([string_t("a"), string_t("b")])
+        d_joined = fnv_1a([string_t("ab")])
+        d_blank  = fnv_1a([string_t("a"), string_t(""), string_t("b")])
+
+        if (d_split == d_joined .or. d_split == d_blank .or. d_joined == d_blank) then
+            call test_failed(error, 'Line breaks and blank lines must change the digest')
+            return
+        end if
+
+        allocate(temp_file, source=get_temp_filename())
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') 'program main', 'end program main'
+        close(unit)
+        f_source = parse_f_source(temp_file, error)
+        if (allocated(error)) return
+        d_split = f_source%digest
+
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') 'program main', '', '', '', '', 'end program main'
+        close(unit)
+        f_source = parse_f_source(temp_file, error)
+        if (allocated(error)) return
+        d_blank = f_source%digest
+
+        if (d_split == d_blank) then
+            call test_failed(error, 'Adding blank lines did not change the source digest')
+            return
+        end if
+
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') 'program main', 'end program main'
+        close(unit)
+        f_source = parse_f_source(temp_file, error)
+        if (allocated(error)) return
+        d_blank_again = f_source%digest
+
+        if (d_blank_again /= d_split) then
+            call test_failed(error, 'Source digest is not stable for identical files')
+            return
+        end if
+
+    end subroutine test_source_digest_line_breaks
 
 
 end module test_source_parsing

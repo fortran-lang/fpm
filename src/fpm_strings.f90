@@ -104,6 +104,10 @@ interface add_strings
     module procedure add_strings_many
 end interface add_strings
 
+!> FNV-1a parameters (32-bit offset and prime, accumulated in int64)
+integer(int64), parameter :: FNV_OFFSET_32 = 2166136261_int64
+integer(int64), parameter :: FNV_PRIME_32 = 16777619_int64
+
 contains
 
 !> test if a CHARACTER string ends with a specified suffix
@@ -235,8 +239,6 @@ pure function fnv_1a_char(input, seed) result(hash)
     integer(int64) :: hash
 
     integer :: i
-    integer(int64), parameter :: FNV_OFFSET_32 = 2166136261_int64
-    integer(int64), parameter :: FNV_PRIME_32 = 16777619_int64
 
     if (present(seed)) then
         hash = seed
@@ -251,18 +253,25 @@ pure function fnv_1a_char(input, seed) result(hash)
 end function fnv_1a_char
 
 
-!> Hash a string_t array of default kind
+!> Hash a string_t array of default kind, folding in a line break after each line
+!! so that blank lines and changes to line breaks alter the digest
 pure function fnv_1a_string_t(input, seed) result(hash)
     type(string_t), intent(in) :: input(:)
     integer(int64), intent(in), optional :: seed
     integer(int64) :: hash
 
     integer :: i
+    integer(int64), parameter :: LF = 10_int64
 
-    hash = fnv_1a(input(1)%s,seed)
+    if (present(seed)) then
+        hash = seed
+    else
+        hash = FNV_OFFSET_32
+    end if
 
-    do i=2,size(input)
+    do i=1,size(input)
         hash = fnv_1a(input(i)%s,hash)
+        hash = ieor(hash,LF) * FNV_PRIME_32
     end do
 
 end function fnv_1a_string_t

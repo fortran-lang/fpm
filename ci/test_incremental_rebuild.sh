@@ -150,4 +150,29 @@ build_fails
 popd
 echo "✓ Sources are rebuilt after their included files changed"
 
+echo "Test 6: adding or removing blank lines triggers a rebuild"
+mkdir -p "$work/blank_lines/app"
+pushd "$work/blank_lines"
+printf 'name = "blank_lines"\n' > fpm.toml
+printf 'program main\n  print *, "ok"\nend program\n' > app/main.f90
+"$fpm" build
+printf 'program main\n\n\n\n  print *, "ok"\nend program\n' > app/main.f90
+"$fpm" build > build.log 2>&1
+if grep -q "Project is up to date" build.log; then
+    echo "ERROR: adding blank lines did not trigger a rebuild"
+    exit 1
+fi
+expect ok "$fpm" run
+# Rebuilding without further changes is up to date
+"$fpm" build > build.log 2>&1
+grep -q "Project is up to date" build.log
+printf 'program main\n  print *, "ok"\nend program\n' > app/main.f90
+"$fpm" build > build.log 2>&1
+if grep -q "Project is up to date" build.log; then
+    echo "ERROR: removing blank lines did not trigger a rebuild"
+    exit 1
+fi
+popd
+echo "✓ Blank lines trigger a rebuild"
+
 echo "All incremental rebuild tests passed"
