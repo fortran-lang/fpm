@@ -2147,6 +2147,42 @@ pure function compiler_id_name(id) result(name)
 end function compiler_id_name
 
 !> Run a single-source Fortran program using the current compiler
+!> Get a base name for the temporary files of a compiler check. The base name, and the
+!> names that the check forms from it (source, object, log, and the executable that
+!> Windows names with `.exe`), must all be unused: the check then neither overwrites a
+!> file that exists nor leaves one behind that a later check would run into.
+function get_check_basename(source_ext) result(base)
+    !> Extension of the source file of the check, such as `.f90`
+    character(len=*), intent(in) :: source_ext
+    character(:), allocatable :: base
+
+    integer :: i
+    logical :: used
+
+    do i = 1, 1000
+        base = get_temp_filename()
+        used = exists(base) .or. exists(base//source_ext) .or. exists(base//'.o') &
+               .or. exists(base//'.log') .or. exists(base//'.exe')
+        if (.not.used) return
+    end do
+
+end function get_check_basename
+
+!> Delete the temporary files of a compiler check, those that exist
+subroutine delete_check_files(base, source_ext)
+    !> Base name from get_check_basename
+    character(len=*), intent(in) :: base
+    !> Extension of the source file of the check
+    character(len=*), intent(in) :: source_ext
+
+    call delete_file(base//source_ext)
+    call delete_file(base//'.o')
+    call delete_file(base//'.log')
+    call delete_file(base//'.exe')
+    call delete_file(base)
+
+end subroutine delete_check_files
+
 !> Compile a Fortran object
 logical function check_fortran_source_runs(self, input, compile_flags, link_flags) result(success)
     !> Instance of the compiler object
@@ -2162,7 +2198,7 @@ logical function check_fortran_source_runs(self, input, compile_flags, link_flag
     success = .false.
 
     !> Create temporary source file
-    exe    = get_temp_filename()
+    exe    = get_check_basename('.f90')
     source = exe//'.f90'
     object = exe//'.o'
     logf   = exe//'.log'
@@ -2202,14 +2238,7 @@ logical function check_fortran_source_runs(self, input, compile_flags, link_flag
     success = stat==0
 
     !> Delete files
-    open(newunit=unit, file=source, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=object, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=logf, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=exe, action='readwrite', iostat=stat)
-    close(unit,status='delete')
+    call delete_check_files(exe, '.f90')
 
 end function check_fortran_source_runs
 
@@ -2227,7 +2256,7 @@ logical function check_c_source_runs(self, input, compile_flags, link_flags) res
     success = .false.
 
     !> Create temporary source file
-    exe    = get_temp_filename()
+    exe    = get_check_basename('.c')
     source = exe//'.c'
     object = exe//'.o'
     logf   = exe//'.log'
@@ -2247,26 +2276,19 @@ logical function check_c_source_runs(self, input, compile_flags, link_flags) res
 
     !> Compile
     call self%compile_c(source,object,flags,logf,stat,dry_run=.false.)
-    if (stat/=0) return
 
     !> Link using C compiler for pure C programs
+    if (stat==0) &
     call run(self%cc//" "//ldflags//" "//object//" -o "//exe, &
               echo=self%echo, verbose=self%verbose, redirect=logf, exitstat=stat)
-    if (stat/=0) return
 
     !> Run
+    if (stat==0) &
     call run(exe//" > "//logf//" 2>&1",echo=.false.,exitstat=stat)
     success = (stat == 0)
 
-    !> Delete temporary files
-    open(newunit=unit, file=source, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=object, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=logf, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=exe, action='readwrite', iostat=stat)
-    close(unit,status='delete')
+    !> Delete temporary files, also when a step failed
+    call delete_check_files(exe, '.c')
 
 end function check_c_source_runs
 
@@ -2284,7 +2306,7 @@ logical function check_cxx_source_runs(self, input, compile_flags, link_flags) r
     success = .false.
 
     !> Create temporary source file
-    exe    = get_temp_filename()
+    exe    = get_check_basename('.cpp')
     source = exe//'.cpp'
     object = exe//'.o'
     logf   = exe//'.log'
@@ -2304,26 +2326,19 @@ logical function check_cxx_source_runs(self, input, compile_flags, link_flags) r
 
     !> Compile
     call self%compile_cpp(source,object,flags,logf,stat,dry_run=.false.)
-    if (stat/=0) return
 
     !> Link using C++ compiler for pure C++ programs
+    if (stat==0) &
     call run(self%cxx//" "//ldflags//" "//object//" -o "//exe, &
               echo=self%echo, verbose=self%verbose, redirect=logf, exitstat=stat)
-    if (stat/=0) return
 
     !> Run
+    if (stat==0) &
     call run(exe//" > "//logf//" 2>&1",echo=.false.,exitstat=stat)
     success = (stat == 0)
 
-    !> Delete temporary files
-    open(newunit=unit, file=source, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=object, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=logf, action='readwrite', iostat=stat)
-    close(unit,status='delete')
-    open(newunit=unit, file=exe, action='readwrite', iostat=stat)
-    close(unit,status='delete')
+    !> Delete temporary files, also when a step failed
+    call delete_check_files(exe, '.cpp')
 
 end function check_cxx_source_runs
 
