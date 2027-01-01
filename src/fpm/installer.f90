@@ -261,6 +261,7 @@ contains
           call self%install(library%output_file, self%libdir, error)
        case (FPM_TARGET_SHARED)
           call self%install(library%output_file, self%libdir, error)
+          if (allocated(error)) return
           
           ! Handle shared library side-files only on Windows
           if (self%os==OS_WINDOWS) then 
