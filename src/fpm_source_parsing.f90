@@ -75,6 +75,20 @@ logical function macro_in_list(macro_name, macros)
 
 end function macro_in_list
 
+!> Remove the blanks allowed between `#` and the name of a preprocessor directive (`#  ifdef`)
+pure function join_directive(line) result(joined)
+    character(*), intent(in) :: line
+    character(:), allocatable :: joined
+
+    integer :: ic
+
+    joined = line
+    ic = verify(line, ' ')
+    if (ic == 0) return
+    if (line(ic:ic) == '#') joined = line(:ic)//adjustl(line(ic+1:))
+
+end function join_directive
+
 !> Check if a line is a CPP #include or Fortran include statement
 !> Returns true if it's an include, and sets include_name to the file name
 subroutine is_include_line(line, is_include, include_name)
@@ -88,7 +102,7 @@ subroutine is_include_line(line, is_include, include_name)
     is_include = .false.
     include_name = ""
 
-    line_lower = adjustl(lower(line))
+    line_lower = adjustl(lower(join_directive(line)))
 
     ! Check for CPP #include directive: #include "file"
     if (str_begins_with_str(line_lower,'#include') .and. index(line, '"') > 0) then
@@ -770,11 +784,16 @@ function parse_f_source(f_filename,error,preprocess,include_dirs) result(f_sourc
     ! Need a copy because INCLUDE (and #include) file arguments are case-sensitive
     file_lines_lower=file_lines
     do i=1,size(file_lines_lower)
-       file_lines_lower(i)%s=adjustl(lower(file_lines_lower(i)%s))
+       file_lines_lower(i)%s=adjustl(lower(join_directive(file_lines_lower(i)%s)))
     enddo
 
     ! fnv_1a can only be applied to non-zero-length arrays
     if (len_trim(file_lines_lower) > 0) f_source%digest = fnv_1a(file_lines)
+
+    ! Keep the positions in both copies the same. After the digest, which covers the original file
+    do i=1,size(file_lines)
+       file_lines(i)%s=join_directive(file_lines(i)%s)
+    enddo
 
     do pass = 1,2
         n_use = 0
@@ -1211,7 +1230,7 @@ function parse_c_source(c_filename,error,include_dirs) result(c_source)
         file_loop: do i=1,size(file_lines)
 
             ! Process 'INCLUDE' statements
-            if (index(adjustl(lower(file_lines(i)%s)),'#include') == 1 .and. &
+            if (index(adjustl(lower(join_directive(file_lines(i)%s))),'#include') == 1 .and. &
                 index(file_lines(i)%s,'"') > 0) then
 
                 n_include = n_include + 1

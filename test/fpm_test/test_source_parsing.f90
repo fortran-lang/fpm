@@ -63,6 +63,8 @@ contains
             & new_unittest("conditional-if-defined", test_conditional_if_defined), &
             & new_unittest("conditional-if-defined-indented", test_conditional_if_defined_indented), &
             & new_unittest("conditional-macro-comparison", test_conditional_macro_comparison), &
+            & new_unittest("directives-with-blanks", test_directives_with_blanks), &
+            & new_unittest("c-include-with-blanks", test_c_include_with_blanks), &
             & new_unittest("define-without-trailing-space", test_define_no_trailing_space), &
             & new_unittest("macro-case-sensitivity", test_macro_case_sensitivity), &
             & new_unittest("if-macro-truthy", test_if_macro_truthy), &
@@ -2196,6 +2198,83 @@ contains
         end if
 
     end subroutine test_conditional_macro_comparison
+
+    !> Blanks are allowed between # and the name of a directive
+    subroutine test_directives_with_blanks(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(srcfile_t) :: f_source
+        type(preprocess_config_t) :: cpp_config
+        character(:), allocatable :: temp_file
+        integer :: unit
+
+        temp_file = get_temp_filename()
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') &
+            & 'program test', &
+            & '# define Local_Macro', &
+            & '#  ifdef Local_Macro', &
+            & '  use used_1', &
+            & '#  else', &
+            & '  use unused_1', &
+            & '#  endif', &
+            & '  # ifndef MY_FEATURE', &
+            & '  use unused_2', &
+            & '  # elif defined(MY_FEATURE)', &
+            & '  use used_2', &
+            & '  # endif', &
+            & '# if defined(OTHER)', &
+            & '  use unused_3', &
+            & '# endif', &
+            & '  use used_3', &
+            & 'end program test'
+        close(unit)
+
+        call cpp_config%new([string_t('MY_FEATURE')])
+        f_source = parse_f_source(temp_file, error, preprocess=cpp_config)
+        if (allocated(error)) return
+
+        if (size(f_source%modules_used) /= 3) then
+            call test_failed(error, 'Incorrect number of modules_used - expecting three')
+            return
+        end if
+
+        if (.not. (('used_1' .in. f_source%modules_used) .and. &
+            & ('used_2' .in. f_source%modules_used) .and. &
+            & ('used_3' .in. f_source%modules_used))) then
+            call test_failed(error, 'Wrong branch taken for directives with blanks')
+        end if
+
+    end subroutine test_directives_with_blanks
+
+    !> Blanks are allowed between # and include in C sources
+    subroutine test_c_include_with_blanks(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(srcfile_t) :: c_source
+        character(:), allocatable :: temp_file
+        integer :: unit
+
+        temp_file = get_temp_filename()//'.c'
+        open(file=temp_file, newunit=unit)
+        write(unit, '(a)') &
+            & '#ifdef MY_FEATURE', &
+            & '#  include "Feature.h"', &
+            & '#endif'
+        close(unit)
+
+        c_source = parse_c_source(temp_file, error)
+        if (allocated(error)) return
+
+        if (.not. ('Feature.h' .in. c_source%include_dependencies)) then
+            call test_failed(error, 'Missing include dependency for # include')
+        end if
+
+    end subroutine test_c_include_with_blanks
 
     !> Test #define directive without trailing space (issue #1222)
     !> This tests for out-of-bounds access when parsing #define at end of line
