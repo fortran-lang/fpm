@@ -9,7 +9,7 @@ module test_installer
     use fpm_filesystem, only : join_path, mkdir, os_delete_dir
     use fpm_installer
     use fpm_strings, only : string_t, operator(.in.), add_strings
-    use fpm_targets, only: build_target_ptr, add_target, FPM_TARGET_ARCHIVE, &
+    use fpm_targets, only: build_target_t, build_target_ptr, add_target, FPM_TARGET_ARCHIVE, &
         FPM_TARGET_SHARED
     implicit none
     private
@@ -57,6 +57,8 @@ contains
             & new_unittest("install-test-unix", test_install_tests_unix), &
             & new_unittest("install-test-win", test_install_tests_win), &
             & new_unittest("install-shared-lib-unix", test_install_shared_library_unix), &
+            & new_unittest("install-shared-lib-win-error", test_install_shared_library_win_error, &
+            &              should_fail=.true.), &
             & new_unittest("install-data-file", test_install_data_file), &
             & new_unittest("install-data-dir", test_install_data_dir), &
             & new_unittest("install-data-datadir", test_install_data_datadir), &
@@ -261,6 +263,40 @@ contains
         deallocate(targets(1)%ptr)
 
     end subroutine test_install_shared_library_unix
+
+    !> A DLL that cannot be copied is an error, even if its import library can be
+    subroutine test_install_shared_library_win_error(error)
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        type(mock_installer_t) :: mock
+        type(installer_t) :: installer
+        type(build_target_t) :: library
+        character(len=:), allocatable :: implib
+        integer :: unit
+
+        call new_installer(installer, prefix="PREFIX", verbosity=0, copy="mock")
+        mock%installer_t = installer
+        mock%os = OS_WINDOWS
+        mock%expected_dir = mock%install_destination("lib")
+
+        library%target_type = FPM_TARGET_SHARED
+        library%package_name = "name"
+        library%output_dir = data_root
+        library%output_file = join_path(data_root, "name.dll")
+        implib = join_path(data_root, "name.dll.a")
+
+        call mkdir(data_root, echo=.false.)
+        open(newunit=unit, file=implib, status="replace")
+        close(unit)
+
+        ! The mock only accepts the copy of the import library
+        mock%expected_run = 'mock "'//implib//'" "'//mock%expected_dir//'"'
+
+        call mock%install_library(library, error)
+        call os_delete_dir(os_is_unix(), data_root, echo=.false.)
+
+    end subroutine test_install_shared_library_win_error
 
     !> Create `data_root` with a file at its top and one in a subdirectory
     subroutine make_data_tree()
